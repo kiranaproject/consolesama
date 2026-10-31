@@ -2,6 +2,7 @@
 target/
 bin/
 lib/
+scratch/
 
 # Pascal compiled units and object files
 *.ppu
