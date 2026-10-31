@@ -306,6 +306,7 @@ begin
   // Scrollbar must be pinned to the right edge of the terminal view
   AssertEquals('ScrollBar X is next to View X+W', tab.View.X + tab.View.Width, sb.X);
   AssertEquals('ScrollBar height matches View height', tab.View.Height, sb.Height);
+  AssertEquals('ScrollBar width matches DefaultScrollBarWidth', DefaultScrollBarWidth, sb.Width);
 
   // Initially 0 history lines
   AssertEquals('Initially 0 history count', 0, tab.View.Screen.HistoryCount());
@@ -389,9 +390,9 @@ begin
   cellW := Round(tab.View.CellWidth);
 
   // Compute exact window widths for 74 and 75 terminal columns:
-  // termW = availW - 14; cols = Floor(termW / cellW)
-  w74 := 74 * cellW + 14;
-  w75 := 75 * cellW + 14;
+  // termW = availW - DefaultScrollBarWidth; cols = Floor(termW / cellW)
+  w74 := 74 * cellW + DefaultScrollBarWidth;
+  w75 := 75 * cellW + DefaultScrollBarWidth;
 
   // Set to 75 columns first
   FWindow.SetBounds(0, 0, w75, 500);

@@ -13,6 +13,9 @@ uses
   ftpas.ftml, ftpas.font,
   ConsoleSama.Terminal, ConsoleSama.Vt, ConsoleSama.Pty, ConsoleSama.Keys;
 
+const
+  DefaultScrollBarWidth = 9;
+
 type
   // One notebook page plus the terminal living inside it.
   TConsoleTab = class
@@ -279,7 +282,7 @@ end;
 
 function TConsoleSamaWindow.AddTerminalTab(): TConsoleTab;
 const
-  ScrollBarWidth = 14;
+  ScrollBarWidth = DefaultScrollBarWidth;
 var
   page: TFtTabPage;
   pageWidget: TFtWidget;
@@ -312,7 +315,7 @@ begin
   view.OnExit := @HandleTerminalExit;
 
   sb := TFtScrollBar.Create(pageWidget, pageX + termW, pageY, ScrollBarWidth, availH, ftsboVertical);
-  sb.CornerRadius := 4.0;
+  sb.CornerRadius := 3.0;
   view.ScrollBar := sb;
 
   tab := TConsoleTab.Create();
@@ -470,7 +473,7 @@ end;
 
 procedure TConsoleSamaWindow.LayoutTabs();
 const
-  ScrollBarWidth = 14;
+  ScrollBarWidth = DefaultScrollBarWidth;
 var
   i, availW, availH, termW, pageX, pageY: Integer;
   tab: TConsoleTab;
