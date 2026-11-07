@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Console
+Comment=Samarinda OS terminal emulator
+Exec=consolesama
+Icon=utilities-terminal
+Terminal=false
+Type=Application
+Categories=System;TerminalEmulator;
+StartupWMClass=Consolesama
+StartupNotify=true
