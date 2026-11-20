@@ -97,7 +97,6 @@ type
     procedure DrawCursor(ACanvas: TFtCanvas);
     procedure DrawSelection(ACanvas: TFtCanvas);
     function  PaletteColor(const AColor: TTermColor; AIsBackground: Boolean): TFtColor;
-    procedure HandlePaint(Sender: TFtDrawingArea; ACanvas: TFtCanvas);
     procedure HandleWheel(Sender: TFtDrawingArea; AX, AY, ADeltaX, ADeltaY: Integer);
     procedure HandleResized(Sender: TFtDrawingArea; ANewWidth, ANewHeight: Integer);
     procedure HandleScrollBarScroll(Sender: TFtWidget; Value: Double);
@@ -132,7 +131,9 @@ type
     procedure Zoom(ADelta: Integer);
     procedure ResetZoom();
     procedure ShowExited();
+    procedure SyncThemeColors(const AForceInvalidate: Boolean = True);
     procedure RefreshThemeColors();
+    procedure HandlePaint(Sender: TFtDrawingArea; ACanvas: TFtCanvas);
     procedure SetBounds(AX, AY, AW, AH: Integer); override;
     procedure UpdateScrollBar();
 
@@ -813,8 +814,9 @@ begin
     Paint(arms, thick);
 end;
 
-procedure TConsoleTerminalView.RefreshThemeColors();
+procedure TConsoleTerminalView.SyncThemeColors(const AForceInvalidate: Boolean);
 begin
+  if (FtApp().DarkMode = FIsDark) and (not AForceInvalidate) then Exit;
   FIsDark := FtApp().DarkMode;
   if FIsDark then
   begin
@@ -828,7 +830,13 @@ begin
   end;
   GDefaultForeground := FDefaultFg;
   GDefaultBackground := FDefaultBg;
-  Invalidate();
+  if AForceInvalidate then
+    Invalidate();
+end;
+
+procedure TConsoleTerminalView.RefreshThemeColors();
+begin
+  SyncThemeColors(True);
 end;
 
 function TConsoleTerminalView.PaletteColor(const AColor: TTermColor;
@@ -1233,6 +1241,11 @@ var
   cell: TTermCell;
   bg: TFtColor;
 begin
+  if FtApp().DarkMode <> FIsDark then
+    SyncThemeColors(False);
+
+  if ACanvas = nil then Exit;
+
   bg := PaletteColor(MakeDefaultColor(), True);
   ACanvas.DrawRect(X, Y, Width, Height, bg.R, bg.G, bg.B);
 
@@ -1585,6 +1598,9 @@ procedure TConsoleTerminalView.Pump();
 var
   nowTick: QWord;
 begin
+  if FtApp().DarkMode <> FIsDark then
+    SyncThemeColors(True);
+
   PumpOutput();
 
   // Blink the cursor while it is idle. Only the focused view repaints, so

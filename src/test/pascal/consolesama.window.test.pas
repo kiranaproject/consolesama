@@ -226,22 +226,28 @@ begin
 
   origDark := FtApp().DarkMode;
   try
-    // 1. Light mode test
+    // 1. Light mode test via PumpTicks
     FtApp().DarkMode := False;
-    term.RefreshThemeColors();
+    FWindow.PumpTicks();
     AssertFalse('Terminal should be in light mode', term.IsDark);
     AssertEquals('Light mode background is white', $00FFFFFF, term.DefaultBackground.Value);
     AssertEquals('Light mode foreground is slate', $001E293B, term.DefaultForeground.Value);
 
-    // 2. Dark mode test
+    // 2. Dark mode test via PumpTicks
     FtApp().DarkMode := True;
-    term.RefreshThemeColors();
+    FWindow.PumpTicks();
     AssertTrue('Terminal should be in dark mode', term.IsDark);
     AssertEquals('Dark mode background is dark navy', $00171A21, term.DefaultBackground.Value);
     AssertEquals('Dark mode foreground is light slate', $00D8DEE9, term.DefaultForeground.Value);
+
+    // 3. Dynamic sync during HandlePaint
+    FtApp().DarkMode := False;
+    term.HandlePaint(nil, nil);
+    AssertFalse('Terminal should dynamically sync to light mode during paint', term.IsDark);
+    AssertEquals('Light mode background restored', $00FFFFFF, term.DefaultBackground.Value);
   finally
     FtApp().DarkMode := origDark;
-    term.RefreshThemeColors();
+    FWindow.PumpTicks();
   end;
 end;
 

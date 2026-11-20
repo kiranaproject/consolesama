@@ -43,6 +43,7 @@ type
     FInPump: Boolean;
     FPendingCloses: TList;
     FReconciling: Boolean;
+    FLastDarkMode: Boolean;
 
     procedure SetupUI();
     procedure DumpLayout(const ATag: string);
@@ -150,6 +151,7 @@ begin
   FClosing := False;
   FInPump := False;
   FPendingCloses := TList.Create();
+  FLastDarkMode := FtApp().DarkMode;
   GDebugMode := ADebugMode;
   GCurrentWindow := Self;
 
@@ -574,7 +576,26 @@ end;
 procedure TConsoleSamaWindow.PumpTicks();
 var
   nowTick: QWord;
+  i: Integer;
+  tab: TConsoleTab;
 begin
+  if FtApp().DarkMode <> FLastDarkMode then
+  begin
+    FLastDarkMode := FtApp().DarkMode;
+    if FTabs <> nil then
+    begin
+      for i := 0 to FTabs.Count - 1 do
+      begin
+        tab := TConsoleTab(FTabs[i]);
+        if tab.View <> nil then
+          tab.View.RefreshThemeColors();
+        if tab.ScrollBar <> nil then
+          tab.ScrollBar.Invalidate();
+      end;
+    end;
+    Invalidate();
+  end;
+
   nowTick := GetTickCount64();
   if nowTick - FLastPump < 8 then
   begin
@@ -846,6 +867,7 @@ var
   tab: TConsoleTab;
 begin
   FtApp().DarkMode := not FtApp().DarkMode;
+  FLastDarkMode := FtApp().DarkMode;
   if FTabs <> nil then
   begin
     for i := 0 to FTabs.Count - 1 do
