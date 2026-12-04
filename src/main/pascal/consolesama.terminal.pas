@@ -97,9 +97,9 @@ type
     procedure DrawCursor(ACanvas: TFtCanvas);
     procedure DrawSelection(ACanvas: TFtCanvas);
     function  PaletteColor(const AColor: TTermColor; AIsBackground: Boolean): TFtColor;
-    procedure HandleWheel(Sender: TFtDrawingArea; AX, AY, ADeltaX, ADeltaY: Integer);
-    procedure HandleResized(Sender: TFtDrawingArea; ANewWidth, ANewHeight: Integer);
-    procedure HandleScrollBarScroll(Sender: TFtWidget; Value: Double);
+    procedure HandleWheel(Sender: TObject; AX, AY, ADeltaX, ADeltaY: Integer);
+    procedure HandleResized(Sender: TObject; ANewWidth, ANewHeight: Integer);
+    procedure HandleScrollBarScroll(Sender: TObject; Value: Double);
     procedure SetScrollBar(AValue: TFtScrollBar);
     procedure SendInput(const AData: string);
     // Encode one mouse event for the application (xterm mouse protocol).
@@ -115,10 +115,10 @@ type
       const AFontDesc: string = DefaultFontDesc); reintroduce;
     destructor Destroy(); override;
 
-    procedure HandleKeyDown(Sender: TFtDrawingArea; AKeySym, AState: LongWord);
-    procedure HandleMouseDown(Sender: TFtDrawingArea; AX, AY, AButton: Integer);
-    procedure HandleMouseMove(Sender: TFtDrawingArea; AX, AY: Integer);
-    procedure HandleMouseUp(Sender: TFtDrawingArea; AX, AY, AButton: Integer);
+    procedure HandleKeyDown(Sender: TObject; AKeySym, AState: LongWord);
+    procedure HandleMouseDown(Sender: TObject; AX, AY, AButton: Integer);
+    procedure HandleMouseMove(Sender: TObject; AX, AY: Integer);
+    procedure HandleMouseUp(Sender: TObject; AX, AY, AButton: Integer);
 
     procedure StartShell(const AShell: string = ''; const ACwd: string = '');
     procedure Pump();
@@ -133,7 +133,7 @@ type
     procedure ShowExited();
     procedure SyncThemeColors(const AForceInvalidate: Boolean = True);
     procedure RefreshThemeColors();
-    procedure HandlePaint(Sender: TFtDrawingArea; ACanvas: TFtCanvas);
+    procedure HandlePaint(Sender: TObject; ACanvas: TFtCanvas);
     procedure SetBounds(AX, AY, AW, AH: Integer); override;
     procedure UpdateScrollBar();
 
@@ -403,7 +403,7 @@ begin
   end;
 end;
 
-procedure TConsoleTerminalView.HandleScrollBarScroll(Sender: TFtWidget; Value: Double);
+procedure TConsoleTerminalView.HandleScrollBarScroll(Sender: TObject; Value: Double);
 var
   histCount, newOffset: Integer;
 begin
@@ -1235,7 +1235,7 @@ begin
   end;
 end;
 
-procedure TConsoleTerminalView.HandlePaint(Sender: TFtDrawingArea; ACanvas: TFtCanvas);
+procedure TConsoleTerminalView.HandlePaint(Sender: TObject; ACanvas: TFtCanvas);
 var
   px, py: Integer;
   cell: TTermCell;
@@ -1367,7 +1367,7 @@ begin
     FPTY.WriteInput(AData);
 end;
 
-procedure TConsoleTerminalView.HandleKeyDown(Sender: TFtDrawingArea;
+procedure TConsoleTerminalView.HandleKeyDown(Sender: TObject;
   AKeySym, AState: LongWord);
 var
   data: string;
@@ -1415,7 +1415,7 @@ begin
   end;
 end;
 
-procedure TConsoleTerminalView.HandleMouseDown(Sender: TFtDrawingArea;
+procedure TConsoleTerminalView.HandleMouseDown(Sender: TObject;
   AX, AY, AButton: Integer);
 var
   c, r: Integer;
@@ -1452,7 +1452,7 @@ begin
   end;
 end;
 
-procedure TConsoleTerminalView.HandleMouseMove(Sender: TFtDrawingArea; AX, AY: Integer);
+procedure TConsoleTerminalView.HandleMouseMove(Sender: TObject; AX, AY: Integer);
 var
   c, r: Integer;
 begin
@@ -1485,7 +1485,7 @@ begin
   end;
 end;
 
-procedure TConsoleTerminalView.HandleMouseUp(Sender: TFtDrawingArea;
+procedure TConsoleTerminalView.HandleMouseUp(Sender: TObject;
   AX, AY, AButton: Integer);
 var
   c, r: Integer;
@@ -1514,7 +1514,7 @@ begin
   FMouseButton := 0;
 end;
 
-procedure TConsoleTerminalView.HandleWheel(Sender: TFtDrawingArea;
+procedure TConsoleTerminalView.HandleWheel(Sender: TObject;
   AX, AY, ADeltaX, ADeltaY: Integer);
 var
   c, r, button, i, count: Integer;
@@ -1542,7 +1542,7 @@ begin
   Invalidate();
 end;
 
-procedure TConsoleTerminalView.HandleResized(Sender: TFtDrawingArea;
+procedure TConsoleTerminalView.HandleResized(Sender: TObject;
   ANewWidth, ANewHeight: Integer);
 begin
   RecomputeGrid();

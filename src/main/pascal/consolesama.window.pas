@@ -55,7 +55,7 @@ type
     procedure UpdateStatus();
     procedure UpdateTitle();
     procedure FocusActive();
-    procedure HandleTabChange(Sender: TFtNotebook; ANewIndex, AOldIndex: Integer);
+    procedure HandleTabChange(Sender: TObject; ANewIndex, AOldIndex: Integer);
     function  HandleShortcut(Sender: TObject; AKeySym, AState: LongWord): Boolean;
     procedure HandleTerminalTitle(Sender: TObject; const ATitle: string);
     procedure HandleTerminalExit(Sender: TObject);
@@ -316,7 +316,7 @@ begin
   view.OnTitle := @HandleTerminalTitle;
   view.OnExit := @HandleTerminalExit;
 
-  sb := TFtScrollBar.Create(pageWidget, pageX + termW, pageY, ScrollBarWidth, availH, ftsboVertical);
+  sb := TFtScrollBar.Create(pageWidget, pageX + termW, pageY, ScrollBarWidth, availH, ftoVertical);
   sb.CornerRadius := 3.0;
   view.ScrollBar := sb;
 
@@ -538,7 +538,7 @@ begin
     tab.View.SetFocus();
 end;
 
-procedure TConsoleSamaWindow.HandleTabChange(Sender: TFtNotebook;
+procedure TConsoleSamaWindow.HandleTabChange(Sender: TObject;
   ANewIndex, AOldIndex: Integer);
 begin
   ReconcileTabs();

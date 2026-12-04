@@ -10,7 +10,7 @@ Container {
   width: 980;
   height: 660;
 
-  MenuBar {
+  MainMenu {
     id: menuBar;
     anchors.top: parent.top;
     anchors.left: parent.left;
@@ -70,7 +70,7 @@ Container {
     padding: 0;
     visible: false;
 
-    Text {
+    Label {
       id: statusText;
       anchors.left: parent.left;
       anchors.right: statusRight.left;
@@ -82,7 +82,7 @@ Container {
       font: "Sans 9";
     }
 
-    Text {
+    Label {
       id: statusRight;
       anchors.right: parent.right;
       anchors.verticalCenter: parent.verticalCenter;

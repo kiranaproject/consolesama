@@ -307,7 +307,7 @@ begin
   AssertNotNull('Terminal view should exist', tab.View);
   sb := tab.ScrollBar;
   AssertNotNull('Scroll bar should exist', sb);
-  AssertEquals('Scroll bar must be vertical', Ord(ftsboVertical), Ord(sb.Orientation));
+  AssertEquals('Scroll bar must be vertical', Ord(ftoVertical), Ord(sb.Orientation));
 
   // Scrollbar must be pinned to the right edge of the terminal view
   AssertEquals('ScrollBar X is next to View X+W', tab.View.X + tab.View.Width, sb.X);
