@@ -7,7 +7,7 @@ program consolesama;
 
 uses
   Classes, SysUtils,
-  ftpas, ftpas.app, ftpas.types,
+  Floria.Toolkit,
   ConsoleSama.Window;
 
 var

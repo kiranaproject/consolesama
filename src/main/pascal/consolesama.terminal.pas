@@ -9,7 +9,7 @@ interface
 
 uses
   Classes, SysUtils, Math, Process,
-  ftpas, ftpas.types, ftpas.app, ftpas.creative, ftpas.canvas, ftpas.font, ftpas.widget, ftpas.controls,
+  Floria.Toolkit, Floria.Toolkit.Canvas,
   Floria.Unicode.BiDi,
   ConsoleSama.Pty, ConsoleSama.Vt, ConsoleSama.Keys;
 
@@ -312,7 +312,7 @@ begin
 
   Focusable := True;
   AcceptsTab := True;
-  Cursor := ftcIBeam;
+  Cursor := FT_CURSOR_IBEAM;
 
   OnPaint := @HandlePaint;
   OnKeyDown := @HandleKeyDown;
@@ -365,6 +365,8 @@ procedure TConsoleTerminalView.RecomputeGrid();
 var
   cols, rows: Integer;
 begin
+  if (FScreen = nil) or (FCellW <= 0.0) or (FCellH <= 0.0) then
+    Exit;
   cols := Max(1, Floor(Width / FCellW));
   rows := Max(1, Floor(Height / FCellH));
   if (cols = FCols) and (rows = FRows) then

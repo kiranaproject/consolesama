@@ -9,7 +9,7 @@ interface
 
 uses
   Classes, SysUtils, Math, fpcunit, testregistry,
-  ftpas, ftpas.api, ftpas.types, ftpas.app, ftpas.widget, ftpas.controls, ftpas.layouts, ftpas.font,
+  Floria.Toolkit,
   ConsoleSama.Terminal,
   ConsoleSama.Window;
 
@@ -40,12 +40,6 @@ implementation
 
 procedure TConsoleWindowTest.SetUp();
 begin
-  if not FtIsLibLoaded() then
-  begin
-    if not FtLoadLib() then
-      Fail('Could not load libft.so');
-  end;
-
   try
     FtApp().Initialize();
   except
@@ -468,7 +462,7 @@ begin
   AssertNotNull('Active tab still valid', first);
   AssertNotNull('Active view still valid', first.View);
   AssertNotNull('Active page still valid', first.Page);
-  AssertTrue('Active page has a live handle', first.Page.Handle <> nil);
+  AssertTrue('Active page is in notebook', first.Page.Parent = FWindow.Notebook);
 end;
 
 initialization

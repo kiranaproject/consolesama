@@ -30,7 +30,11 @@
       <version>0.0.1-SNAPSHOT</version>
     </dependency>
     <dependency>
-      <name>ftpas</name>
+      <name>floriajs</name>
+      <version>0.0.1-SNAPSHOT</version>
+    </dependency>
+    <dependency>
+      <name>floria-ftml</name>
       <version>0.0.1-SNAPSHOT</version>
     </dependency>
   </dependencies>

@@ -9,8 +9,7 @@ interface
 
 uses
   Classes, SysUtils, BaseUnix,
-  ftpas, ftpas.types, ftpas.api, ftpas.app, ftpas.widget, ftpas.controls, ftpas.layouts, ftpas.menus,
-  ftpas.ftml, ftpas.font,
+  Floria.Toolkit, Floria.Toolkit.FTML,
   ConsoleSama.Terminal, ConsoleSama.Vt, ConsoleSama.Pty, ConsoleSama.Keys;
 
 const
@@ -59,6 +58,7 @@ type
     function  HandleShortcut(Sender: TObject; AKeySym, AState: LongWord): Boolean;
     procedure HandleTerminalTitle(Sender: TObject; const ATitle: string);
     procedure HandleTerminalExit(Sender: TObject);
+    procedure HandleTick(Sender: TObject);
     procedure PumpTabs();
 
     procedure MenuNewTab(Sender: TObject);
@@ -99,7 +99,7 @@ implementation
 {$R consolesama.res}
 
 uses
-  Math, ftpas.dialogs;
+  Math;
 
 var
   GCurrentWindow: TConsoleSamaWindow = nil;
@@ -107,10 +107,9 @@ var
 
 // ----------------------------- Tick plumbing -----------------------------
 
-procedure TickDispatcher(AUserData: Pointer); cdecl;
+procedure TConsoleSamaWindow.HandleTick(Sender: TObject);
 begin
-  if AUserData <> nil then
-    TConsoleSamaWindow(AUserData).PumpTicks();
+  PumpTicks();
 end;
 
 procedure SpawnNewConsolesama();
@@ -161,16 +160,14 @@ begin
   // First terminal tab.
   AddTerminalTab();
 
-  if Assigned(ft_set_tick_callback) then
-    ft_set_tick_callback(@TickDispatcher, Pointer(Self));
+  FtApp().SetTickCallback(@HandleTick);
 end;
 
 destructor TConsoleSamaWindow.Destroy();
 var
   i: Integer;
 begin
-  if Assigned(ft_set_tick_callback) then
-    ft_set_tick_callback(nil, nil);
+  FtApp().ClearTickCallback();
   if GCurrentWindow = Self then
     GCurrentWindow := nil;
   if FPendingCloses <> nil then
@@ -260,7 +257,7 @@ var
 begin
   mi := FindMenuItem(AId);
   if mi <> nil then
-    mi.OnClick := TFtMenuClickEvent(AHandler);
+    mi.OnClick := AHandler;
 end;
 
 function TConsoleSamaWindow.ActiveTab(): TConsoleTab;
@@ -297,7 +294,7 @@ begin
   Inc(FTabCounter);
 
   page := FNotebook.AddTab(Format('Terminal %d', [FTabCounter]), True);
-  pageWidget := TFtWidget.Wrap(page.Handle, FNotebook, False);
+  pageWidget := page;
 
   availW := FNotebook.Width;
   availH := FNotebook.Height - Round(FNotebook.TabHeight) - 2;
@@ -373,9 +370,9 @@ end;
 // is gone so later layout/pump passes never touch freed widgets.
 procedure TConsoleSamaWindow.ReconcileTabs();
 var
-  i: Integer;
+  i, j: Integer;
   tab: TConsoleTab;
-  changed: Boolean;
+  alive, changed: Boolean;
 begin
   if FReconciling or (FNotebook = nil) or (FTabs = nil) then Exit;
   FReconciling := True;
@@ -385,19 +382,20 @@ begin
     while i < FTabs.Count do
     begin
       tab := TConsoleTab(FTabs[i]);
-      if (tab.Page = nil) or (tab.Page.Handle = nil) then
+      alive := False;
+      if tab.Page <> nil then
       begin
-        if tab.ScrollBar <> nil then
-        begin
-          tab.ScrollBar.Visible := False;
-          FreeAndNil(tab.ScrollBar);
-        end;
-        if tab.View <> nil then
-        begin
-          tab.View.Visible := False;
-          FreeAndNil(tab.View);
-        end;
-        tab.Page.Free();
+        for j := 0 to FNotebook.PageCount - 1 do
+          if FNotebook.GetPage(j) = tab.Page then
+          begin
+            alive := True;
+            Break;
+          end;
+      end;
+      if not alive then
+      begin
+        tab.ScrollBar := nil;
+        tab.View := nil;
         tab.Page := nil;
         FTabs.Delete(i);
         tab.Free();
@@ -447,16 +445,13 @@ begin
     tab.View.Visible := False;
     FreeAndNil(tab.View);
   end;
-  if tab.Page <> nil then
-  begin
-    FreeAndNil(tab.Page);
-  end;
+  tab.Page := nil;
 
   FTabs.Delete(AIndex);
   tab.Free();
 
   if FNotebook <> nil then
-    FNotebook.RemoveTab(AIndex);
+    FNotebook.RemoveTab(AIndex, True);
 
   if FTabs.Count = 0 then
   begin
@@ -908,11 +903,10 @@ end;
 
 procedure TConsoleSamaWindow.MenuAbout(Sender: TObject);
 begin
-  TFtMessageDialog.ShowInfo('About Samarinda Console',
-    'A terminal built with ftpas',
-    'Samarinda Console is a terminal console built on the Floria Toolkit ' +
-    'Pascal binding (ftpas), with its window chrome modelled in FTML and ' +
-    'embedded into the executable.');
+  FtShowInfo('About Samarinda Console',
+    'A terminal built with Floria Toolkit',
+    'Samarinda Console is a terminal console built on Floria Toolkit, ' +
+    'with its window chrome modelled in FTML and embedded into the executable.');
 end;
 
 end.
