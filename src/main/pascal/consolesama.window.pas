@@ -906,7 +906,8 @@ begin
   FtShowInfo('About Samarinda Console',
     'A terminal built with Floria Toolkit',
     'Samarinda Console is a terminal console built on Floria Toolkit, ' +
-    'with its window chrome modelled in FTML and embedded into the executable.');
+    'with its window UI modelled in FTML and embedded into the executable.' + LineEnding +
+    'Copyright (c) 2026 Dio Affriza');
 end;
 
 end.
