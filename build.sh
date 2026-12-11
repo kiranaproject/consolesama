@@ -16,16 +16,27 @@ find_ftml_embed() {
   fi
 }
 
+ftml_sources() {
+  find src/main/ftml -type f \( -name '*.ftml' -o -name '*.js' -o -name '*.mjs' \) | sort
+}
+
+embed_ftml_bundle() {
+  local FTML_EMBED
+  FTML_EMBED="$(find_ftml_embed)"
+  mapfile -t ftml_inputs < <(ftml_sources)
+  "${FTML_EMBED}" \
+    --base-dir src/main/ftml \
+    --res src/main/pascal/consolesama.res \
+    "${ftml_inputs[@]}"
+  touch src/main/pascal/consolesama.window.pas 2>/dev/null || true
+  rm -rf target/units target/test-units 2>/dev/null || true
+}
+
 ensure_ftml() {
-  if [ ! -f src/main/pascal/consolesama.res ] || [ src/main/ftml/consolesama.ftml -nt src/main/pascal/consolesama.res ]; then
+  if [ ! -f src/main/pascal/consolesama.res ] || \
+     [ -n "$(find src/main/ftml -type f \( -name '*.ftml' -o -name '*.js' -o -name '*.mjs' \) -newer src/main/pascal/consolesama.res)" ]; then
     echo "==> Regenerating FTML resource (.res) using ftml_embed..."
-    local FTML_EMBED
-    FTML_EMBED="$(find_ftml_embed)"
-    "${FTML_EMBED}" \
-      --res src/main/pascal/consolesama.res \
-      src/main/ftml/consolesama.ftml
-    touch src/main/pascal/consolesama.window.pas 2>/dev/null || true
-    rm -rf target/units target/test-units 2>/dev/null || true
+    embed_ftml_bundle
   fi
 }
 
@@ -46,12 +57,7 @@ case "${TARGET}" in
     ;;
   ftml)
     echo "==> Embedding FTML (.res) using ftml_embed..."
-    FTML_EMBED="$(find_ftml_embed)"
-    "${FTML_EMBED}" \
-      --res src/main/pascal/consolesama.res \
-      src/main/ftml/consolesama.ftml
-    touch src/main/pascal/consolesama.window.pas 2>/dev/null || true
-    rm -rf target/units target/test-units 2>/dev/null || true
+    embed_ftml_bundle
     ;;
   run)
     ensure_ftml

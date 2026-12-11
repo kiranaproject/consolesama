@@ -1,0 +1,42 @@
+import "./ConsoleMetrics.mjs" as Metrics
+
+MainMenu {
+  anchors.top: parent.top;
+  anchors.left: parent.left;
+  anchors.right: parent.right;
+  height: Metrics.MENUBAR_HEIGHT;
+
+  Menu {
+    title: "File";
+    MenuItem { id: newTabItem;    text: "New Tab";    shortcut: "Ctrl+Shift+T"; }
+    MenuItem { id: newWindowItem; text: "New Window"; shortcut: "Ctrl+Shift+N"; }
+    Separator { }
+    MenuItem { id: closeTabItem;  text: "Close Tab";  shortcut: "Ctrl+Shift+W"; }
+    MenuItem { id: quitItem;      text: "Quit";       shortcut: "Ctrl+Q"; }
+  }
+
+  Menu {
+    title: "Edit";
+    MenuItem { id: copyItem;      text: "Copy";       shortcut: "Ctrl+Shift+C"; }
+    MenuItem { id: pasteItem;     text: "Paste";      shortcut: "Ctrl+Shift+V"; }
+    MenuItem { id: selectAllItem; text: "Select All"; shortcut: "Ctrl+Shift+A"; }
+  }
+
+  Menu {
+    title: "View";
+    MenuItem { id: zoomInItem;    text: "Zoom In";          shortcut: "Ctrl+Plus"; }
+    MenuItem { id: zoomOutItem;   text: "Zoom Out";         shortcut: "Ctrl+Minus"; }
+    MenuItem { id: zoomResetItem; text: "Normal Size";      shortcut: "Ctrl+0"; }
+    Separator { }
+    MenuItem { id: darkModeItem;  text: "Toggle Dark Mode"; shortcut: "Ctrl+Shift+D"; }
+    Separator { }
+    MenuItem { id: scrollUpItem;   text: "Scroll Up";    shortcut: "Shift+PageUp"; }
+    MenuItem { id: scrollDownItem; text: "Scroll Down";  shortcut: "Shift+PageDown"; }
+    MenuItem { id: scrollEndItem;  text: "Scroll to End"; }
+  }
+
+  Menu {
+    title: "Help";
+    MenuItem { id: aboutItem; text: "About Samarinda Console"; }
+  }
+}

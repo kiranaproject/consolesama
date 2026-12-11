@@ -57,10 +57,24 @@ begin
 end;
 
 procedure TConsoleWindowTest.TestWindowCreation();
+var
+  menuW, rightLbl: TFtWidget;
 begin
   AssertNotNull('Window should be created', FWindow);
   AssertNotNull('Notebook should be found from FTML', FWindow.Notebook);
   AssertTrue('Window should have at least 1 tab', FWindow.Notebook.PageCount >= 1);
+
+  menuW := FWindow.FindWidget('menuBar');
+  AssertNotNull('ConsoleMenuBar component should resolve', menuW);
+  AssertEquals('Menu bar height from ConsoleMetrics.mjs', 28, menuW.Height);
+  AssertNotNull('File menu item newTabItem resolved', FWindow.FindMenuItem('newTabItem'));
+  AssertNotNull('Edit menu item copyItem resolved', FWindow.FindMenuItem('copyItem'));
+  AssertNotNull('View menu item darkModeItem resolved', FWindow.FindMenuItem('darkModeItem'));
+  AssertNotNull('Help menu item aboutItem resolved', FWindow.FindMenuItem('aboutItem'));
+
+  rightLbl := FWindow.FindWidget('statusRight');
+  AssertNotNull('ConsoleStatusBar right label resolved', rightLbl);
+  AssertEquals('Status right width from ConsoleMetrics.mjs', 260, rightLbl.Width);
 end;
 
 procedure TConsoleWindowTest.TestTabManagement();

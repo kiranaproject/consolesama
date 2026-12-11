@@ -1,0 +1,33 @@
+import "./ConsoleMetrics.mjs" as Metrics
+
+Panel {
+  anchors.left: parent.left;
+  anchors.right: parent.right;
+  anchors.bottom: parent.bottom;
+  height: Metrics.STATUSBAR_HEIGHT;
+  padding: 0;
+  visible: false;
+
+  Label {
+    id: statusText;
+    anchors.left: parent.left;
+    anchors.right: statusRight.left;
+    anchors.verticalCenter: parent.verticalCenter;
+    anchors.leftMargin: Metrics.STATUS_PAD_X;
+    anchors.rightMargin: Metrics.STATUS_PAD_X;
+    height: Metrics.STATUS_LABEL_HEIGHT;
+    text: "Console — ready";
+    font: "Sans 9";
+  }
+
+  Label {
+    id: statusRight;
+    anchors.right: parent.right;
+    anchors.verticalCenter: parent.verticalCenter;
+    anchors.rightMargin: Metrics.STATUS_PAD_X;
+    width: Metrics.STATUS_RIGHT_WIDTH;
+    height: Metrics.STATUS_LABEL_HEIGHT;
+    text: "";
+    font: "Sans 9";
+  }
+}
