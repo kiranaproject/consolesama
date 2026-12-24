@@ -3,8 +3,6 @@
 
 unit ConsoleSama.Vt;
 
-{$mode objfpc}{$H+}
-
 interface
 
 uses
@@ -19,7 +17,7 @@ type
 
   TTermColor = record
     Kind: TTermColorKind;
-    Value: LongWord;   // palette index or $00RRGGBB
+    Value: UInt32;   // palette index or $00RRGGBB
   end;
 
   TTermAttr = record
@@ -48,14 +46,16 @@ type
   // same width as their base character. Fixed-size arrays keep TTermCell a
   // plain-old-data record, which the buffer code relies on (it memmoves cells).
   TTermCell = record
-    Code: LongWord;    // Unicode code point; 0 means blank
+    Code: UInt32;    // Unicode code point; 0 means blank
     Attr: TTermAttr;
     Flags: set of TCellFlag;
-    Comb: array[0..MaxCombiningMarks - 1] of LongWord;
+    Comb: array[0..MaxCombiningMarks - 1] of UInt32;
     CombCount: Byte;
   end;
 
   TTermLine = array of TTermCell;
+
+  TVtParseState = (stGround, stEscape, stCsi, stOsc, stOscEsc, stString, stStringEsc);
 
   TTermBellEvent = procedure(Sender: TObject) of object;
   TTermTitleEvent = procedure(Sender: TObject; const ATitle: string) of object;
@@ -64,9 +64,9 @@ type
   // TTerminalEmulator
   TTerminalEmulator = class
   private
-    FCols: Integer;
-    FRows: Integer;
-    FMaxScrollback: Integer;
+    FCols: Int32;
+    FRows: Int32;
+    FMaxScrollback: Int32;
     // Main screen: the last FRows entries are the visible viewport; entries
     // before them are scrollback.
     FLines: array of TTermLine;
@@ -74,16 +74,16 @@ type
     FSavedLines: array of TTermLine;
     FSavedLinesWrapped: array of Boolean;
     FAltScreen: Boolean;
-    FAltCursorX, FAltCursorY: Integer;
+    FAltCursorX, FAltCursorY: Int32;
 
-    FCursorX, FCursorY: Integer;
-    FSavedCursorX, FSavedCursorY: Integer;
+    FCursorX, FCursorY: Int32;
+    FSavedCursorX, FSavedCursorY: Int32;
     FSavedPen: TTermAttr;
-    FViewOffset: Integer;
+    FViewOffset: Int32;
     FCursorVisible: Boolean;
     FPen: TTermAttr;
 
-    FScrollTop, FScrollBottom: Integer;  // 0-based inclusive
+    FScrollTop, FScrollBottom: Int32;  // 0-based inclusive
     FOriginMode: Boolean;
     FAutoWrap: Boolean;
     FWrapPending: Boolean;
@@ -104,18 +104,18 @@ type
     FG1Special: Boolean;   // G1 designated as DEC Special Graphics
     FShiftOut: Boolean;    // SO active: G1 is in use instead of G0
 
-    FState: (stGround, stEscape, stCsi, stOsc, stOscEsc, stString, stStringEsc);
-    FParams: array[0..31] of Integer;
-    FParamCount: Integer;
+    FState: TVtParseState;
+    FParams: array[0..31] of Int32;
+    FParamCount: Int32;
     FParamDigits: Boolean;
-    FPrivate: Char;      // '?' '>' '<' '=' or #0
+    FPrivate: Byte;      // Ord('?') Ord('>') Ord('<') Ord('=') or 0
     FIntermediates: string;
-    FFinalByte: Char;
+    FFinalByte: Byte;
     FOSCBuf: string;
 
-    FUtf8Code: LongWord;
-    FUtf8Need: Integer;
-    FUtf8Have: Integer;
+    FUtf8Code: UInt32;
+    FUtf8Need: Int32;
+    FUtf8Have: Int32;
 
     FTitle: string;
     FResponse: string;
@@ -126,28 +126,28 @@ type
     FOnTitle: TTermTitleEvent;
     FOnClipboard: TTermClipboardEvent;
 
-    procedure AllocScreen(ACols, ARows: Integer);
+    procedure AllocScreen(ACols, ARows: Int32);
     function  NewLine(): TTermLine;
-    function  VisibleTop(): Integer;
-    procedure ClearLine(ALine: TTermLine; AX1, AX2: Integer);
-    procedure ClearRow(AY, AX1, AX2: Integer);
-    procedure ClearScreenLines(AX1, AX2: Integer);
+    function  VisibleTop(): Int32;
+    procedure ClearLine(ALine: TTermLine; AX1, AX2: Int32);
+    procedure ClearRow(AY, AX1, AX2: Int32);
+    procedure ClearScreenLines(AX1, AX2: Int32);
     procedure ResetPen();
     procedure ResetTabStops();
-    function  GetScreenRow(AY: Integer): Integer;  // cursor row -> FLines index
+    function  GetScreenRow(AY: Int32): Int32;  // cursor row -> FLines index
     function  CursorLine(): TTermLine;
-    procedure PutChar(AChar: LongWord);
+    procedure PutChar(AChar: UInt32);
     procedure PutString(const AText: string);
-    function  TranslateCharset(AChar: LongWord): LongWord;
-    procedure AttachCombining(AChar: LongWord);
-    procedure EraseCell(ACellIndex: Integer);
+    function  TranslateCharset(AChar: UInt32): UInt32;
+    procedure AttachCombining(AChar: UInt32);
+    procedure EraseCell(ACellIndex: Int32);
     procedure NewlineWithScroll();
     procedure ReverseIndex();
-    procedure ScrollUpRegion(ACount: Integer);
-    procedure ScrollDownRegion(ACount: Integer);
-    procedure ScrollFullUp(ACount: Integer);
+    procedure ScrollUpRegion(ACount: Int32);
+    procedure ScrollDownRegion(ACount: Int32);
+    procedure ScrollFullUp(ACount: Int32);
     procedure EnsureScrollable();
-    procedure SetCursor(AX, AY: Integer);
+    procedure SetCursor(AX, AY: Int32);
     procedure SaveCursor();
     procedure RestoreCursor();
     procedure EnterAltScreen(AClear: Boolean);
@@ -162,46 +162,46 @@ type
     procedure ExecuteSgr();
     procedure HandleOsc();
     procedure HandleOscDispatch();
-    function  Param(AIndex, ADefault: Integer): Integer;
-    procedure ApplySgrColor(AIsForeground: Boolean; ACodeIndex: Integer; out AUsed: Integer);
+    function  Param(AIndex, ADefault: Int32): Int32;
+    procedure ApplySgrColor(AIsForeground: Boolean; ACodeIndex: Int32; out AUsed: Int32);
     procedure AddUtf8Byte(AByte: Byte);
     procedure Reset();
   public
-    constructor Create(ACols, ARows: Integer; AMaxScrollback: Integer = DefaultScrollbackLines);
+    constructor Create(ACols, ARows: Int32; AMaxScrollback: Int32 = DefaultScrollbackLines);
     destructor Destroy(); override;
 
-    procedure Feed(ABuffer: PByte; ACount: Integer);
-    procedure Feed(const AData: RawByteString);
-    procedure Resize(ACols, ARows: Integer; AReflowScreen: Boolean = True);
+    procedure Feed(ABuffer: PByte; ACount: Int32); overload;
+    procedure Feed(const AData: string); overload;
+    procedure Resize(ACols, ARows: Int32; AReflowScreen: Boolean = True);
     procedure Clear();
 
     // View access (0-based; row 0 is the top visible row after scrolling).
-    function  ViewCell(AViewRow, ACol: Integer): TTermCell;
-    function  ViewLineText(AViewRow: Integer; ATrimRight: Boolean = True): string;
+    function  ViewCell(AViewRow, ACol: Int32): TTermCell;
+    function  ViewLineText(AViewRow: Int32; ATrimRight: Boolean = True): string;
     function  CellText(const ACell: TTermCell): string;
     function  GetMouseTracking(): Boolean;
 
     // True for code points in the right-to-left scripts the renderer lays out
     // through the bidi pipeline (Hebrew, Arabic and their presentation forms).
-    class function IsRtlCodePoint(ACode: LongWord): Boolean; static;
-    function  SelectedText(ALine1, ACol1, ALine2, ACol2: Integer): string;
+    static function IsRtlCodePoint(ACode: UInt32): Boolean;
+    function  SelectedText(ALine1, ACol1, ALine2, ACol2: Int32): string;
 
-    function  HistoryCount(): Integer;
-    function  TotalLines(): Integer;
-    function  ScrollOffset(): Integer;
-    procedure ScrollView(ADelta: Integer);
+    function  HistoryCount(): Int32;
+    function  TotalLines(): Int32;
+    function  ScrollOffset(): Int32;
+    procedure ScrollView(ADelta: Int32);
     procedure ScrollToBottom();
-    procedure SetScrollOffset(AOffset: Integer);
-    property  ScrollbackUsed: Integer read FMaxScrollback;
+    procedure SetScrollOffset(AOffset: Int32);
+    property  ScrollbackUsed: Int32 read FMaxScrollback;
 
     function  TakeResponse(): string;
     function  TakeBell(): Boolean;
     function  TakeChanged(): Boolean;
 
-    property Cols: Integer read FCols;
-    property Rows: Integer read FRows;
-    property CursorX: Integer read FCursorX;
-    property CursorY: Integer read FCursorY;
+    property Cols: Int32 read FCols;
+    property Rows: Int32 read FRows;
+    property CursorX: Int32 read FCursorX;
+    property CursorY: Int32 read FCursorY;
     property CursorVisible: Boolean read FCursorVisible write FCursorVisible;
     property AppCursorKeys: Boolean read FAppCursorKeys;
     property AppKeypad: Boolean read FAppKeypad;
@@ -228,57 +228,41 @@ uses
 const
   MaxParams = 32;
 
-type
-  TCodeRange = record
-    Lo, Hi: LongWord;
-  end;
-
 const
   // East Asian Wide (W) and Fullwidth (F) plus emoji presentation ranges,
   // sorted by Lo so they can be binary searched.
-  WideRanges: array[0..116] of TCodeRange = (
-    (Lo: $1100; Hi: $115F), (Lo: $231A; Hi: $231B), (Lo: $2329; Hi: $232A),
-    (Lo: $23E9; Hi: $23EC), (Lo: $23F0; Hi: $23F0), (Lo: $23F3; Hi: $23F3),
-    (Lo: $25FD; Hi: $25FE), (Lo: $2614; Hi: $2615), (Lo: $2648; Hi: $2653),
-    (Lo: $267F; Hi: $267F), (Lo: $2693; Hi: $2693), (Lo: $26A1; Hi: $26A1),
-    (Lo: $26AA; Hi: $26AB), (Lo: $26BD; Hi: $26BE), (Lo: $26C4; Hi: $26C5),
-    (Lo: $26CE; Hi: $26CE), (Lo: $26D4; Hi: $26D4), (Lo: $26EA; Hi: $26EA),
-    (Lo: $26F2; Hi: $26F3), (Lo: $26F5; Hi: $26F5), (Lo: $26FA; Hi: $26FA),
-    (Lo: $26FD; Hi: $26FD), (Lo: $2705; Hi: $2705), (Lo: $270A; Hi: $270B),
-    (Lo: $2728; Hi: $2728), (Lo: $274C; Hi: $274C), (Lo: $274E; Hi: $274E),
-    (Lo: $2753; Hi: $2755), (Lo: $2757; Hi: $2757), (Lo: $2795; Hi: $2797),
-    (Lo: $27B0; Hi: $27B0), (Lo: $27BF; Hi: $27BF), (Lo: $2B1B; Hi: $2B1C),
-    (Lo: $2B50; Hi: $2B50), (Lo: $2B55; Hi: $2B55), (Lo: $2E80; Hi: $2E99),
-    (Lo: $2E9B; Hi: $2EF3), (Lo: $2F00; Hi: $2FD5), (Lo: $2FF0; Hi: $2FFB),
-    (Lo: $3000; Hi: $303E), (Lo: $3041; Hi: $3096), (Lo: $3099; Hi: $30FF),
-    (Lo: $3105; Hi: $312F), (Lo: $3131; Hi: $318E), (Lo: $3190; Hi: $31E3),
-    (Lo: $31F0; Hi: $321E), (Lo: $3220; Hi: $3247), (Lo: $3250; Hi: $4DBF),
-    (Lo: $4E00; Hi: $A48C), (Lo: $A490; Hi: $A4C6), (Lo: $A960; Hi: $A97C),
-    (Lo: $AC00; Hi: $D7A3), (Lo: $F900; Hi: $FAFF), (Lo: $FE10; Hi: $FE19),
-    (Lo: $FE30; Hi: $FE52), (Lo: $FE54; Hi: $FE66), (Lo: $FE68; Hi: $FE6B),
-    (Lo: $FF01; Hi: $FF60), (Lo: $FFE0; Hi: $FFE6), (Lo: $16FE0; Hi: $16FE4),
-    (Lo: $16FF0; Hi: $16FF1), (Lo: $17000; Hi: $187F7), (Lo: $18800; Hi: $18CD5),
-    (Lo: $18D00; Hi: $18D08), (Lo: $1B000; Hi: $1B122), (Lo: $1B132; Hi: $1B132),
-    (Lo: $1B150; Hi: $1B152), (Lo: $1B155; Hi: $1B155), (Lo: $1B164; Hi: $1B167),
-    (Lo: $1B170; Hi: $1B2FB), (Lo: $1F004; Hi: $1F004), (Lo: $1F0CF; Hi: $1F0CF),
-    (Lo: $1F18E; Hi: $1F18E), (Lo: $1F191; Hi: $1F19A), (Lo: $1F200; Hi: $1F202),
-    (Lo: $1F210; Hi: $1F23B), (Lo: $1F240; Hi: $1F248), (Lo: $1F250; Hi: $1F251),
-    (Lo: $1F260; Hi: $1F265), (Lo: $1F300; Hi: $1F320), (Lo: $1F32D; Hi: $1F335),
-    (Lo: $1F337; Hi: $1F37C), (Lo: $1F37E; Hi: $1F393), (Lo: $1F3A0; Hi: $1F3CA),
-    (Lo: $1F3CF; Hi: $1F3D3), (Lo: $1F3E0; Hi: $1F3F0), (Lo: $1F3F4; Hi: $1F3F4),
-    (Lo: $1F3F8; Hi: $1F43E), (Lo: $1F440; Hi: $1F440), (Lo: $1F442; Hi: $1F4FC),
-    (Lo: $1F4FF; Hi: $1F53D), (Lo: $1F54B; Hi: $1F54E), (Lo: $1F550; Hi: $1F567),
-    (Lo: $1F57A; Hi: $1F57A), (Lo: $1F595; Hi: $1F596), (Lo: $1F5A4; Hi: $1F5A4),
-    (Lo: $1F5FB; Hi: $1F64F), (Lo: $1F680; Hi: $1F6C5), (Lo: $1F6CC; Hi: $1F6CC),
-    (Lo: $1F6D0; Hi: $1F6D2), (Lo: $1F6D5; Hi: $1F6D7), (Lo: $1F6DC; Hi: $1F6DF),
-    (Lo: $1F6EB; Hi: $1F6EC), (Lo: $1F6F4; Hi: $1F6FC), (Lo: $1F7E0; Hi: $1F7EB),
-    (Lo: $1F90C; Hi: $1F93A), (Lo: $1F93C; Hi: $1F945), (Lo: $1F947; Hi: $1F9FF),
-    (Lo: $1FA70; Hi: $1FA7C), (Lo: $1FA80; Hi: $1FA88), (Lo: $1FA90; Hi: $1FABD),
-    (Lo: $1FABF; Hi: $1FAC5), (Lo: $1FACE; Hi: $1FADB), (Lo: $1FAE0; Hi: $1FAE8),
-    (Lo: $1FAF0; Hi: $1FAF8), (Lo: $20000; Hi: $2FFFD), (Lo: $30000; Hi: $3FFFD)
+  WideRangesLo: array[0..116] of UInt32 = (
+    $1100, $231A, $2329, $23E9, $23F0, $23F3, $25FD, $2614, $2648,
+    $267F, $2693, $26A1, $26AA, $26BD, $26C4, $26CE, $26D4, $26EA,
+    $26F2, $26F5, $26FA, $26FD, $2705, $270A, $2728, $274C, $274E,
+    $2753, $2757, $2795, $27B0, $27BF, $2B1B, $2B50, $2B55, $2E80,
+    $2E9B, $2F00, $2FF0, $3000, $3041, $3099, $3105, $3131, $3190,
+    $31F0, $3220, $3250, $4E00, $A490, $A960, $AC00, $F900, $FE10,
+    $FE30, $FE54, $FE68, $FF01, $FFE0, $16FE0, $16FF0, $17000, $18800,
+    $18D00, $1B000, $1B132, $1B150, $1B155, $1B164, $1B170, $1F004, $1F0CF,
+    $1F18E, $1F191, $1F200, $1F210, $1F240, $1F250, $1F260, $1F300, $1F32D,
+    $1F337, $1F37E, $1F3A0, $1F3CF, $1F3E0, $1F3F4, $1F3F8, $1F440, $1F442,
+    $1F4FF, $1F54B, $1F550, $1F57A, $1F595, $1F5A4, $1F5FB, $1F680, $1F6CC,
+    $1F6D0, $1F6D5, $1F6DC, $1F6EB, $1F6F4, $1F7E0, $1F90C, $1F93C, $1F947,
+    $1FA70, $1FA80, $1FA90, $1FABF, $1FACE, $1FAE0, $1FAF0, $20000, $30000
+  );
+  WideRangesHi: array[0..116] of UInt32 = (
+    $115F, $231B, $232A, $23EC, $23F0, $23F3, $25FE, $2615, $2653,
+    $267F, $2693, $26A1, $26AB, $26BE, $26C5, $26CE, $26D4, $26EA,
+    $26F3, $26F5, $26FA, $26FD, $2705, $270B, $2728, $274C, $274E,
+    $2755, $2757, $2797, $27B0, $27BF, $2B1C, $2B50, $2B55, $2E99,
+    $2EF3, $2FD5, $2FFB, $303E, $3096, $30FF, $312F, $318E, $31E3,
+    $321E, $3247, $4DBF, $A48C, $A4C6, $A97C, $D7A3, $FAFF, $FE19,
+    $FE52, $FE66, $FE6B, $FF60, $FFE6, $16FE4, $16FF1, $187F7, $18CD5,
+    $18D08, $1B122, $1B132, $1B152, $1B155, $1B167, $1B2FB, $1F004, $1F0CF,
+    $1F18E, $1F19A, $1F202, $1F23B, $1F248, $1F251, $1F265, $1F320, $1F335,
+    $1F37C, $1F393, $1F3CA, $1F3D3, $1F3F0, $1F3F4, $1F43E, $1F440, $1F4FC,
+    $1F53D, $1F54E, $1F567, $1F57A, $1F596, $1F5A4, $1F64F, $1F6C5, $1F6CC,
+    $1F6D2, $1F6D7, $1F6DF, $1F6EC, $1F6FC, $1F7EB, $1F93A, $1F945, $1F9FF,
+    $1FA7C, $1FA88, $1FABD, $1FAC5, $1FADB, $1FAE8, $1FAF8, $2FFFD, $3FFFD
   );
 
-function IsZeroWidth(ACode: LongWord): Boolean;
+function IsZeroWidth(ACode: UInt32): Boolean;
 begin
   Result :=
     ((ACode >= $0300) and (ACode <= $036F)) or   // combining diacritics
@@ -319,22 +303,22 @@ begin
     ((ACode >= $E0100) and (ACode <= $E01EF));
 end;
 
-function CodePointWidth(ACode: LongWord): Integer;
+function CodePointWidth(ACode: UInt32): Int32;
 var
-  lo, hi, mid: Integer;
+  lo, hi, mid: Int32;
 begin
   // Zero width: combining marks, joiners and variation selectors.
   if IsZeroWidth(ACode) then Exit(0);
 
   // East Asian Wide / Fullwidth ranges (Unicode 15), including emoji.
   lo := 0;
-  hi := High(WideRanges);
+  hi := High(WideRangesLo);
   while lo <= hi do
   begin
     mid := (lo + hi) div 2;
-    if ACode < WideRanges[mid].Lo then
+    if ACode < WideRangesLo[mid] then
       hi := mid - 1
-    else if ACode > WideRanges[mid].Hi then
+    else if ACode > WideRangesHi[mid] then
       lo := mid + 1
     else
       Exit(2);
@@ -342,8 +326,8 @@ begin
   Result := 1;
 end;
 
-constructor TTerminalEmulator.Create(ACols, ARows: Integer;
-  AMaxScrollback: Integer);
+constructor TTerminalEmulator.Create(ACols, ARows: Int32;
+  AMaxScrollback: Int32);
 begin
   inherited Create();
   FCols := Max(1, ACols);
@@ -363,7 +347,7 @@ end;
 
 procedure TTerminalEmulator.ResetPen();
 begin
-  FillChar(FPen, SizeOf(FPen), 0);
+  FillByte(FPen, SizeOf(FPen), 0);
   FPen.FG.Kind := tckDefault;
   FPen.BG.Kind := tckDefault;
 end;
@@ -373,9 +357,9 @@ begin
   SetLength(Result, FCols);
 end;
 
-procedure TTerminalEmulator.AllocScreen(ACols, ARows: Integer);
+procedure TTerminalEmulator.AllocScreen(ACols, ARows: Int32);
 var
-  i: Integer;
+  i: Int32;
 begin
   SetLength(FLines, ARows);
   SetLength(FLinesWrapped, ARows);
@@ -391,7 +375,7 @@ end;
 
 procedure TTerminalEmulator.Reset();
 var
-  i: Integer;
+  i: Int32;
 begin
   SetLength(FLines, FRows);
   SetLength(FLinesWrapped, FRows);
@@ -422,7 +406,7 @@ begin
   FState := stGround;
   FParamCount := 0;
   FParamDigits := False;
-  FPrivate := #0;
+  FPrivate := 0;
   FIntermediates := '';
   FOSCBuf := '';
   FG0Special := False;
@@ -442,7 +426,7 @@ end;
 
 procedure TTerminalEmulator.ResetTabStops();
 var
-  i: Integer;
+  i: Int32;
 begin
   SetLength(FTabStops, FCols);
   for i := 0 to FCols - 1 do
@@ -454,13 +438,13 @@ begin
   Reset();
 end;
 
-function TTerminalEmulator.VisibleTop(): Integer;
+function TTerminalEmulator.VisibleTop(): Int32;
 begin
   Result := Length(FLines) - FRows;
   if Result < 0 then Result := 0;
 end;
 
-function TTerminalEmulator.GetScreenRow(AY: Integer): Integer;
+function TTerminalEmulator.GetScreenRow(AY: Int32): Int32;
 begin
   Result := VisibleTop() + AY;
 end;
@@ -470,9 +454,9 @@ begin
   Result := FLines[GetScreenRow(FCursorY)];
 end;
 
-procedure TTerminalEmulator.ClearLine(ALine: TTermLine; AX1, AX2: Integer);
+procedure TTerminalEmulator.ClearLine(ALine: TTermLine; AX1, AX2: Int32);
 var
-  i: Integer;
+  i: Int32;
 begin
   if AX1 < 0 then AX1 := 0;
   if AX2 >= FCols then AX2 := FCols - 1;
@@ -492,9 +476,9 @@ begin
   end;
 end;
 
-procedure TTerminalEmulator.ClearScreenLines(AX1, AX2: Integer);
+procedure TTerminalEmulator.ClearScreenLines(AX1, AX2: Int32);
 var
-  y, top: Integer;
+  y, top: Int32;
 begin
   top := GetScreenRow(0);
   for y := 0 to FRows - 1 do
@@ -504,9 +488,9 @@ end;
 // Clear cells of a viewport row. Erasing a whole row also drops its "continues
 // on the next row" marker; otherwise a previously wrapped row that has been
 // rewritten keeps claiming the row below it as part of the same logical line.
-procedure TTerminalEmulator.ClearRow(AY, AX1, AX2: Integer);
+procedure TTerminalEmulator.ClearRow(AY, AX1, AX2: Int32);
 var
-  idx: Integer;
+  idx: Int32;
 begin
   idx := GetScreenRow(AY);
   if (idx < 0) or (idx >= Length(FLines)) then Exit;
@@ -529,9 +513,9 @@ begin
   FWrapPending := False;
 end;
 
-procedure TTerminalEmulator.ScrollUpRegion(ACount: Integer);
+procedure TTerminalEmulator.ScrollUpRegion(ACount: Int32);
 var
-  i, j, topIdx, botIdx: Integer;
+  i, j, topIdx, botIdx: Int32;
   blank: TTermLine;
 begin
   if ACount <= 0 then Exit;
@@ -588,9 +572,9 @@ begin
   if botIdx < 0 then botIdx := 0;
 end;
 
-procedure TTerminalEmulator.ScrollDownRegion(ACount: Integer);
+procedure TTerminalEmulator.ScrollDownRegion(ACount: Int32);
 var
-  i: Integer;
+  i: Int32;
 begin
   if ACount <= 0 then Exit;
   if ACount > (FScrollBottom - FScrollTop + 1) then
@@ -608,7 +592,7 @@ begin
   FChanged := True;
 end;
 
-procedure TTerminalEmulator.ScrollFullUp(ACount: Integer);
+procedure TTerminalEmulator.ScrollFullUp(ACount: Int32);
 begin
   ScrollUpRegion(ACount);
 end;
@@ -622,7 +606,7 @@ begin
   FWrapPending := False;
 end;
 
-procedure TTerminalEmulator.SetCursor(AX, AY: Integer);
+procedure TTerminalEmulator.SetCursor(AX, AY: Int32);
 begin
   if AX < 0 then AX := 0;
   if AX >= FCols then AX := FCols - 1;
@@ -651,7 +635,7 @@ begin
   FWrapPending := False;
 end;
 
-procedure TTerminalEmulator.EraseCell(ACellIndex: Integer);
+procedure TTerminalEmulator.EraseCell(ACellIndex: Int32);
 var
   line: TTermLine;
 begin
@@ -667,7 +651,7 @@ end;
 
 // DEC Special Graphics: the ASCII range is remapped to line drawing and
 // symbols. Used by TUI programs that draw boxes with ESC ( 0.
-function TTerminalEmulator.TranslateCharset(AChar: LongWord): LongWord;
+function TTerminalEmulator.TranslateCharset(AChar: UInt32): UInt32;
 var
   special: Boolean;
 begin
@@ -715,10 +699,10 @@ begin
   end;
 end;
 
-procedure TTerminalEmulator.PutChar(AChar: LongWord);
+procedure TTerminalEmulator.PutChar(AChar: UInt32);
 var
   line: TTermLine;
-  w, x, y, row: Integer;
+  w, x, y, row: Int32;
 begin
   if not FAutoWrap then
     FWrapPending := False;
@@ -811,17 +795,17 @@ end;
 
 procedure TTerminalEmulator.PutString(const AText: string);
 var
-  i: Integer;
+  i: Int32;
 begin
-  for i := 1 to Length(AText) do
-    PutChar(Ord(AText[i]));
+  for i := 0 to Length(AText) - 1 do
+    PutChar(AText[i]);
 end;
 
 // Attach a combining mark to the cell before the cursor, so it keeps the
 // width of its base character instead of consuming a column of its own.
-procedure TTerminalEmulator.AttachCombining(AChar: LongWord);
+procedure TTerminalEmulator.AttachCombining(AChar: UInt32);
 var
-  x, row: Integer;
+  x, row: Int32;
   line: TTermLine;
 begin
   x := FCursorX - 1;
@@ -856,7 +840,7 @@ end;
 
 procedure TTerminalEmulator.DoTab();
 var
-  x: Integer;
+  x: Int32;
 begin
   x := FCursorX + 1;
   while (x < FCols) and (not FTabStops[x]) do
@@ -868,7 +852,7 @@ end;
 
 procedure TTerminalEmulator.DoBackTab();
 var
-  x: Integer;
+  x: Int32;
 begin
   x := FCursorX - 1;
   while (x > 0) and (not FTabStops[x]) do
@@ -878,7 +862,7 @@ begin
   FWrapPending := False;
 end;
 
-function TTerminalEmulator.Param(AIndex, ADefault: Integer): Integer;
+function TTerminalEmulator.Param(AIndex, ADefault: Int32): Int32;
 begin
   if (AIndex >= 0) and (AIndex < FParamCount) then
   begin
@@ -891,9 +875,9 @@ begin
 end;
 
 procedure TTerminalEmulator.ApplySgrColor(AIsForeground: Boolean;
-  ACodeIndex: Integer; out AUsed: Integer);
+  ACodeIndex: Int32; out AUsed: Int32);
 var
-  mode, r, g, b, idx: Integer;
+  mode, r, g, b, idx: Int32;
   col: TTermColor;
 begin
   AUsed := 1;
@@ -931,7 +915,7 @@ end;
 
 procedure TTerminalEmulator.ExecuteSgr();
 var
-  i, code, used: Integer;
+  i, code, used: Int32;
 begin
   if FParamCount = 0 then
   begin
@@ -1007,22 +991,22 @@ end;
 
 procedure TTerminalEmulator.ExecuteCsi();
 var
-  n, m, top, bot, y, x: Integer;
+  n, m, top, bot, y, x: Int32;
   line: TTermLine;
 begin
   // '>' '<' '=' introduce non-standard sequences (XTMODKEYS, XTQMODKEYS,
   // keypad mode). They are not SGR or cursor commands, so ignore them whole.
   // Treating ESC[>4;1m as SGR used to switch on underline, which painted a
   // hairline under every cell (opencode enables it at startup).
-  if (FPrivate = '>') or (FPrivate = '<') or (FPrivate = '=') then
+  if (FPrivate = Ord('>')) or (FPrivate = Ord('<')) or (FPrivate = Ord('=')) then
     Exit;
 
-  if FPrivate = '?' then
+  if FPrivate = Ord('?') then
   begin
     // DEC Private Mode Set/Reset
     n := Param(0, 0);
     case FFinalByte of
-      'h':
+      Ord('h'):
         case n of
           1: FAppCursorKeys := True;
           7: FAutoWrap := True;
@@ -1038,7 +1022,7 @@ begin
           1015: FMouseEncoding := tmeUrxvt;
           2004: FBracketedPaste := True;
         end;
-      'l':
+      Ord('l'):
         case n of
           1: FAppCursorKeys := False;
           7: FAutoWrap := False;
@@ -1053,7 +1037,7 @@ begin
   end;
 
   case FFinalByte of
-    '@': // ICH — Insert characters
+    Ord('@'): // ICH — Insert characters
       begin
         n := Param(0, 1);
         line := CursorLine();
@@ -1065,23 +1049,23 @@ begin
         else
           ClearRow(FCursorY, FCursorX, FCols - 1);
       end;
-    'A': // CUU — Cursor up
+    Ord('A'): // CUU — Cursor up
       SetCursor(FCursorX, FCursorY - Param(0, 1));
-    'B', 'e': // CUD — Cursor down
+    Ord('B'), Ord('e'): // CUD — Cursor down
       SetCursor(FCursorX, FCursorY + Param(0, 1));
-    'C', 'a': // CUF — Cursor forward
+    Ord('C'), Ord('a'): // CUF — Cursor forward
       SetCursor(FCursorX + Param(0, 1), FCursorY);
-    'D': // CUB — Cursor back
+    Ord('D'): // CUB — Cursor back
       SetCursor(FCursorX - Param(0, 1), FCursorY);
-    'E': // CNL — Cursor next line
+    Ord('E'): // CNL — Cursor next line
       SetCursor(0, FCursorY + Param(0, 1));
-    'F': // CPL — Cursor preceding line
+    Ord('F'): // CPL — Cursor preceding line
       SetCursor(0, FCursorY - Param(0, 1));
-    'G', '`': // CHA — Cursor horizontal absolute
+    Ord('G'), Ord('`'): // CHA — Cursor horizontal absolute
       SetCursor(Param(0, 1) - 1, FCursorY);
-    'H', 'f': // CUP — Cursor position
+    Ord('H'), Ord('f'): // CUP — Cursor position
       SetCursor(Param(1, 1) - 1, Param(0, 1) - 1);
-    'I': // CHT — Cursor horizontal tab
+    Ord('I'): // CHT — Cursor horizontal tab
       begin
         n := Param(0, 1);
         while n > 0 do
@@ -1090,7 +1074,7 @@ begin
           Dec(n);
         end;
       end;
-    'J': // ED — Erase in display
+    Ord('J'): // ED — Erase in display
       begin
         n := Param(0, 0);
         case n of
@@ -1113,7 +1097,7 @@ begin
         end;
         FChanged := True;
       end;
-    'K': // EL — Erase in line
+    Ord('K'): // EL — Erase in line
       begin
         n := Param(0, 0);
         case n of
@@ -1123,7 +1107,7 @@ begin
         end;
         FChanged := True;
       end;
-    'L': // IL — Insert lines
+    Ord('L'): // IL — Insert lines
       begin
         n := Param(0, 1);
         if (FCursorY >= FScrollTop) and (FCursorY <= FScrollBottom) then
@@ -1134,7 +1118,7 @@ begin
           FScrollTop := top;
         end;
       end;
-    'M': // DL — Delete lines
+    Ord('M'): // DL — Delete lines
       begin
         n := Param(0, 1);
         if (FCursorY >= FScrollTop) and (FCursorY <= FScrollBottom) then
@@ -1145,7 +1129,7 @@ begin
           FScrollTop := top;
         end;
       end;
-    'P': // DCH — Delete characters
+    Ord('P'): // DCH — Delete characters
       begin
         n := Param(0, 1);
         line := CursorLine();
@@ -1158,16 +1142,16 @@ begin
           ClearRow(FCursorY, FCursorX, FCols - 1);
         FChanged := True;
       end;
-    'S': // SU — Scroll up
+    Ord('S'): // SU — Scroll up
       ScrollUpRegion(Param(0, 1));
-    'T': // SD — Scroll down
+    Ord('T'): // SD — Scroll down
       ScrollDownRegion(Param(0, 1));
-    'X': // ECH — Erase character
+    Ord('X'): // ECH — Erase character
       begin
         n := Param(0, 1);
         ClearRow(FCursorY, FCursorX, FCursorX + n - 1);
       end;
-    'Z': // CBT — Cursor back tab
+    Ord('Z'): // CBT — Cursor back tab
       begin
         n := Param(0, 1);
         while n > 0 do
@@ -1176,11 +1160,11 @@ begin
           Dec(n);
         end;
       end;
-    'd': // VPA — Line position absolute
+    Ord('d'): // VPA — Line position absolute
       SetCursor(FCursorX, Param(0, 1) - 1);
-    'm': // SGR
+    Ord('m'): // SGR
       ExecuteSgr();
-    'r': // DECSTBM — Set top and bottom margins
+    Ord('r'): // DECSTBM — Set top and bottom margins
       begin
         top := Param(0, 1) - 1;
         bot := Param(1, FRows) - 1;
@@ -1193,13 +1177,13 @@ begin
           SetCursor(0, 0);
         end;
       end;
-    's': // Save cursor
+    Ord('s'): // Save cursor
       SaveCursor();
-    'u': // Restore cursor
+    Ord('u'): // Restore cursor
       RestoreCursor();
-    'c': // Device attributes
+    Ord('c'): // Device attributes
       FResponse := FResponse + #27'[?1;2c';
-    'n': // DSR
+    Ord('n'): // DSR
       if Param(0, 0) = 6 then
         FResponse := FResponse + Format(#27'[%d;%dR', [FCursorY + 1, FCursorX + 1]);
   end;
@@ -1207,14 +1191,14 @@ end;
 
 procedure TTerminalEmulator.HandleOscDispatch();
 var
-  semi: Integer;
+  semi: Int32;
   cmd, arg: string;
 begin
   semi := Pos(';', FOSCBuf);
-  if semi > 0 then
+  if semi >= 0 then
   begin
-    cmd := Copy(FOSCBuf, 1, semi - 1);
-    arg := Copy(FOSCBuf, semi + 1, MaxInt);
+    cmd := Copy(FOSCBuf, 0, semi);
+    arg := Copy(FOSCBuf, semi + 1, Length(FOSCBuf) - semi - 1);
   end
   else
   begin
@@ -1281,9 +1265,9 @@ begin
         FState := stCsi;
         FParamCount := 0;
         FParamDigits := False;
-        FPrivate := #0;
+        FPrivate := 0;
         FIntermediates := '';
-        FillChar(FParams, SizeOf(FParams), 0);
+        FillByte(FParams, SizeOf(FParams), 0);
       end;
     Ord(']'):
       begin
@@ -1332,33 +1316,31 @@ begin
 end;
 
 procedure TTerminalEmulator.HandleCsiByte(AByte: Byte);
-var
-  ch: Char;
 begin
-  ch := Chr(AByte);
-  if (ch in ['0'..'9']) then
+  if (AByte >= Ord('0')) and (AByte <= Ord('9')) then
   begin
     if FParamCount = 0 then FParamCount := 1;
-    FParams[FParamCount - 1] := FParams[FParamCount - 1] * 10 + (Ord(ch) - Ord('0'));
+    FParams[FParamCount - 1] := FParams[FParamCount - 1] * 10 + (AByte - Ord('0'));
     FParamDigits := True;
   end
-  else if ch = ';' then
+  else if AByte = Ord(';') then
   begin
     if FParamCount < MaxParams then
       Inc(FParamCount);
     FParamDigits := False;
   end
-  else if (ch in ['?', '>', '<', '=']) and (FParamCount = 0) and (not FParamDigits) then
+  else if ((AByte = Ord('?')) or (AByte = Ord('>')) or (AByte = Ord('<')) or (AByte = Ord('='))) and
+          (FParamCount = 0) and (not FParamDigits) then
   begin
-    FPrivate := ch;
+    FPrivate := AByte;
   end
-  else if (ch >= #$20) and (ch <= #$2F) then
+  else if (AByte >= $20) and (AByte <= $2F) then
   begin
-    FIntermediates := FIntermediates + ch;
+    FIntermediates := FIntermediates + Chr(AByte);
   end
-  else if (ch >= #$40) and (ch <= #$7E) then
+  else if (AByte >= $40) and (AByte <= $7E) then
   begin
-    FFinalByte := ch;
+    FFinalByte := AByte;
     ExecuteCsi();
     FState := stGround;
   end
@@ -1486,23 +1468,23 @@ begin
   end;
 end;
 
-procedure TTerminalEmulator.Feed(ABuffer: PByte; ACount: Integer);
+procedure TTerminalEmulator.Feed(ABuffer: PByte; ACount: Int32);
 var
-  i: Integer;
+  i: Int32;
 begin
   for i := 0 to ACount - 1 do
-    FeedByte(ABuffer[i]);
+    FeedByte((ABuffer + i)^);
 end;
 
-procedure TTerminalEmulator.Feed(const AData: RawByteString);
+procedure TTerminalEmulator.Feed(const AData: string);
 begin
   if Length(AData) > 0 then
-    Feed(PByte(@AData[1]), Length(AData));
+    Feed(PByte(PChar(AData)), Length(AData));
 end;
 
 procedure TTerminalEmulator.EnterAltScreen(AClear: Boolean);
 var
-  i: Integer;
+  i: Int32;
 begin
   if FAltScreen then Exit;
   FAltCursorX := FCursorX;
@@ -1511,7 +1493,9 @@ begin
   SetLength(FSavedLinesWrapped, Length(FLinesWrapped));
   for i := 0 to High(FLines) do
   begin
-    FSavedLines[i] := Copy(FLines[i], 0, Length(FLines[i]));
+    SetLength(FSavedLines[i], Length(FLines[i]));
+    if Length(FLines[i]) > 0 then
+      Move(FLines[i][0], FSavedLines[i][0], Length(FLines[i]) * SizeOf(TTermCell));
     FSavedLinesWrapped[i] := FLinesWrapped[i];
   end;
   FLines := nil;
@@ -1536,7 +1520,7 @@ end;
 
 procedure TTerminalEmulator.LeaveAltScreen();
 var
-  i: Integer;
+  i: Int32;
 begin
   if not FAltScreen then Exit;
   FLines := nil;
@@ -1560,26 +1544,26 @@ begin
   FChanged := True;
 end;
 
-procedure TTerminalEmulator.Resize(ACols, ARows: Integer; AReflowScreen: Boolean = True);
+procedure TTerminalEmulator.Resize(ACols, ARows: Int32; AReflowScreen: Boolean = True);
 var
-  i, idx, k, paraStart, paraEnd: Integer;
-  absCursorX, absCursorY: Integer;
-  cursorParaStart: Integer;
-  cellWidth: Integer;
-  newCursorLine, newCursorCol: Integer;
+  i, idx, k, paraStart, paraEnd: Int32;
+  absCursorX, absCursorY: Int32;
+  cursorParaStart: Int32;
+  cellWidth: Int32;
+  newCursorLine, newCursorCol: Int32;
   logicalCells: array of TTermCell;
-  cellCount, chunkStart, chunkLen: Integer;
-  cursorCharOffset, currentCellOffset: Integer;
+  cellCount, chunkStart, chunkLen: Int32;
+  cursorCharOffset, currentCellOffset: Int32;
   cursorFound: Boolean;
   newLines: array of TTermLine;
   newWrapped: array of Boolean;
-  totalNew, bufTotalLines, availAfter, maxTrim, trimCount: Integer;
-  logicalPhysicalLines, firstNewChunk: Integer;
-  chunkIdx, totalChunks, neededChunks, cursorRelChunk, cursorRelCol: Integer;
+  totalNew, bufTotalLines, availAfter, maxTrim, trimCount: Int32;
+  logicalPhysicalLines, firstNewChunk: Int32;
+  chunkIdx, totalChunks, neededChunks, cursorRelChunk, cursorRelCol: Int32;
 
-  function LineContentLen(const ALine: TTermLine): Integer;
+  function LineContentLen(const ALine: TTermLine): Int32;
   var
-    k: Integer;
+    k: Int32;
   begin
     for k := High(ALine) downto 0 do
     begin
@@ -1861,11 +1845,11 @@ begin
   FChanged := True;
 end;
 
-function TTerminalEmulator.ViewCell(AViewRow, ACol: Integer): TTermCell;
+function TTerminalEmulator.ViewCell(AViewRow, ACol: Int32): TTermCell;
 var
-  idx: Integer;
+  idx: Int32;
 begin
-  FillChar(Result, SizeOf(Result), 0);
+  FillByte(Result, SizeOf(Result), 0);
   Result.Attr.FG.Kind := tckDefault;
   Result.Attr.BG.Kind := tckDefault;
   idx := VisibleTop() - FViewOffset + AViewRow;
@@ -1879,7 +1863,7 @@ begin
   Result := FMouseMode <> tmmNone;
 end;
 
-class function TTerminalEmulator.IsRtlCodePoint(ACode: LongWord): Boolean;
+static function TTerminalEmulator.IsRtlCodePoint(ACode: UInt32): Boolean;
 begin
   Result :=
     ((ACode >= $0590) and (ACode <= $05FF)) or   // Hebrew
@@ -1894,35 +1878,35 @@ end;
 
 function TTerminalEmulator.CellText(const ACell: TTermCell): string;
 var
-  i: Integer;
+  i: Int32;
 
-  function ToUtf8(ACode: LongWord): string;
+  function ToUtf8(ACode: UInt32): string;
   begin
     if ACode < $80 then
     begin
       SetLength(Result, 1);
-      Result[1] := Chr(ACode);
+      Result[0] := Byte(ACode);
     end
     else if ACode < $800 then
     begin
       SetLength(Result, 2);
-      Result[1] := Chr($C0 or (ACode shr 6));
-      Result[2] := Chr($80 or (ACode and $3F));
+      Result[0] := Byte($C0 or (ACode shr 6));
+      Result[1] := Byte($80 or (ACode and $3F));
     end
     else if ACode < $10000 then
     begin
       SetLength(Result, 3);
-      Result[1] := Chr($E0 or (ACode shr 12));
-      Result[2] := Chr($80 or ((ACode shr 6) and $3F));
-      Result[3] := Chr($80 or (ACode and $3F));
+      Result[0] := Byte($E0 or (ACode shr 12));
+      Result[1] := Byte($80 or ((ACode shr 6) and $3F));
+      Result[2] := Byte($80 or (ACode and $3F));
     end
     else
     begin
       SetLength(Result, 4);
-      Result[1] := Chr($F0 or (ACode shr 18));
-      Result[2] := Chr($80 or ((ACode shr 12) and $3F));
-      Result[3] := Chr($80 or ((ACode shr 6) and $3F));
-      Result[4] := Chr($80 or (ACode and $3F));
+      Result[0] := Byte($F0 or (ACode shr 18));
+      Result[1] := Byte($80 or ((ACode shr 12) and $3F));
+      Result[2] := Byte($80 or ((ACode shr 6) and $3F));
+      Result[3] := Byte($80 or (ACode and $3F));
     end;
   end;
 
@@ -1935,11 +1919,11 @@ begin
     Result := Result + ToUtf8(ACell.Comb[i]);
 end;
 
-function TTerminalEmulator.ViewLineText(AViewRow: Integer; ATrimRight: Boolean): string;
+function TTerminalEmulator.ViewLineText(AViewRow: Int32; ATrimRight: Boolean): string;
 var
-  c: Integer;
+  c: Int32;
   cell: TTermCell;
-  lastNonSpace: Integer;
+  lastNonSpace: Int32;
 begin
   Result := '';
   lastNonSpace := 0;
@@ -1957,16 +1941,16 @@ begin
   if ATrimRight then
   begin
     SetLength(Result, lastNonSpace);
-    while (Length(Result) > 0) and (Result[Length(Result)] = ' ') do
-      Delete(Result, Length(Result), 1);
+    while (Length(Result) > 0) and (Result[Length(Result) - 1] = Ord(' ')) do
+      SetLength(Result, Length(Result) - 1);
   end;
 end;
 
-function TTerminalEmulator.SelectedText(ALine1, ACol1, ALine2, ACol2: Integer): string;
+function TTerminalEmulator.SelectedText(ALine1, ACol1, ALine2, ACol2: Int32): string;
 var
-  y, c, tmp: Integer;
+  y, c, tmp: Int32;
   lineText: string;
-  aLine, aCol: Integer;
+  aLine, aCol: Int32;
 begin
   Result := '';
   if ALine1 > ALine2 then
@@ -1990,34 +1974,34 @@ begin
         Continue;
       lineText := lineText + CellText(ViewCell(aLine, c));
     end;
-    while (Length(lineText) > 0) and (lineText[Length(lineText)] = ' ') do
-      Delete(lineText, Length(lineText), 1);
+    while (Length(lineText) > 0) and (lineText[Length(lineText) - 1] = Ord(' ')) do
+      SetLength(lineText, Length(lineText) - 1);
     Result := Result + lineText;
     if y < ALine2 then
       Result := Result + LineEnding;
   end;
 end;
 
-function TTerminalEmulator.HistoryCount(): Integer;
+function TTerminalEmulator.HistoryCount(): Int32;
 begin
   if FAltScreen then Exit(0);
   Result := Length(FLines) - FRows;
   if Result < 0 then Result := 0;
 end;
 
-function TTerminalEmulator.TotalLines(): Integer;
+function TTerminalEmulator.TotalLines(): Int32;
 begin
   Result := Length(FLines);
 end;
 
-function TTerminalEmulator.ScrollOffset(): Integer;
+function TTerminalEmulator.ScrollOffset(): Int32;
 begin
   Result := FViewOffset;
 end;
 
-procedure TTerminalEmulator.ScrollView(ADelta: Integer);
+procedure TTerminalEmulator.ScrollView(ADelta: Int32);
 var
-  maxOff: Integer;
+  maxOff: Int32;
 begin
   if FAltScreen then Exit;
   maxOff := Length(FLines) - FRows;
@@ -2028,9 +2012,9 @@ begin
   FChanged := True;
 end;
 
-procedure TTerminalEmulator.SetScrollOffset(AOffset: Integer);
+procedure TTerminalEmulator.SetScrollOffset(AOffset: Int32);
 var
-  maxOff: Integer;
+  maxOff: Int32;
 begin
   if FAltScreen then Exit;
   maxOff := HistoryCount();

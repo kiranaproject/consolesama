@@ -3,24 +3,13 @@
 
 program TestRunner;
 
-{$mode objfpc}{$H+}
-
 uses
-  Classes, SysUtils, fpcunit, testregistry, consoletestrunner,
+  SysUtils, blaise.testing, blaise.testing.runner.text,
   ConsoleSama.Vt.Test,
   ConsoleSama.Keys.Test,
   ConsoleSama.Pty.Test,
   ConsoleSama.Window.Test;
 
-var
-  Application: TTestRunner;
-
 begin
-  Application := TTestRunner.Create(nil);
-  try
-    Application.Initialize();
-    Application.Run();
-  finally
-    Application.Free();
-  end;
+  Halt(RunAll());
 end.

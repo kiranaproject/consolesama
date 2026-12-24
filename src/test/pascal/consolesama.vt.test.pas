@@ -3,12 +3,10 @@
 
 unit ConsoleSama.Vt.Test;
 
-{$mode objfpc}{$H+}
-
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry,
+  Classes, SysUtils, blaise.testing,
   ConsoleSama.Vt;
 
 type
@@ -47,6 +45,15 @@ type
 
 implementation
 
+function RepeatChar(const ACh: string; ACount: Int32): string;
+var
+  k: Int32;
+begin
+  Result := '';
+  for k := 1 to ACount do
+    Result := Result + ACh;
+end;
+
 procedure TVtEmulatorTest.SetUp();
 begin
   FScreen := TTerminalEmulator.Create(80, 24);
@@ -54,7 +61,7 @@ end;
 
 procedure TVtEmulatorTest.TearDown();
 begin
-  FreeAndNil(FScreen);
+  FScreen := nil;
 end;
 
 procedure TVtEmulatorTest.TestInitAndDefaults();
@@ -120,25 +127,25 @@ var
   cell: TTermCell;
 begin
   // e + combining acute accent: two code points, one cell
-  FScreen.Feed('e' + #$CC#$81);
+  FScreen.Feed('e' + Chr($CC) + Chr($81));
   AssertEquals('Combining mark does not advance', 1, FScreen.CursorX);
   cell := FScreen.ViewCell(0, 0);
-  AssertEquals('Base character stored', Ord('e'), Integer(cell.Code));
-  AssertEquals('One combining mark attached', 1, Integer(cell.CombCount));
-  AssertEquals('Cell text keeps the mark', 'e' + #$CC#$81, FScreen.CellText(cell));
+  AssertEquals('Base character stored', Ord('e'), Int32(cell.Code));
+  AssertEquals('One combining mark attached', 1, Int32(cell.CombCount));
+  AssertEquals('Cell text keeps the mark', 'e' + Chr($CC) + Chr($81), FScreen.CellText(cell));
 
   // Two marks on one base still occupy a single cell
   FScreen.Feed(#27'[2J'#27'[H');
-  FScreen.Feed('e' + #$CC#$82 + #$CC#$81 + 'x');
+  FScreen.Feed('e' + Chr($CC) + Chr($82) + Chr($CC) + Chr($81) + 'x');
   AssertEquals('Two marks then x occupies 2 cells', 2, FScreen.CursorX);
 
   // Marks must not leak into a cell that is written again
   FScreen.Feed(#27'[2J'#27'[H');
-  FScreen.Feed('e' + #$CC#$81);
+  FScreen.Feed('e' + Chr($CC) + Chr($81));
   FScreen.Feed(#13'x');
   cell := FScreen.ViewCell(0, 0);
-  AssertEquals('Rewritten cell holds x', Ord('x'), Integer(cell.Code));
-  AssertEquals('Rewritten cell has no stale marks', 0, Integer(cell.CombCount));
+  AssertEquals('Rewritten cell holds x', Ord('x'), Int32(cell.Code));
+  AssertEquals('Rewritten cell has no stale marks', 0, Int32(cell.CombCount));
 end;
 
 procedure TVtEmulatorTest.TestRtlCodePointClassification();
@@ -171,41 +178,42 @@ begin
   FScreen.Feed(#27'(0');
   FScreen.Feed('l');            // upper left corner
   cell := FScreen.ViewCell(0, 0);
-  AssertEquals('DEC l maps to box drawing corner', $250C, Integer(cell.Code));
+  AssertEquals('DEC l maps to box drawing corner', $250C, Int32(cell.Code));
 
   FScreen.Feed('q');            // horizontal line
   cell := FScreen.ViewCell(0, 1);
-  AssertEquals('DEC q maps to horizontal line', $2500, Integer(cell.Code));
+  AssertEquals('DEC q maps to horizontal line', $2500, Int32(cell.Code));
 
   FScreen.Feed('x');            // vertical line
   cell := FScreen.ViewCell(0, 2);
-  AssertEquals('DEC x maps to vertical line', $2502, Integer(cell.Code));
+  AssertEquals('DEC x maps to vertical line', $2502, Int32(cell.Code));
 
   // Back to ASCII
   FScreen.Feed(#27'(B');
   FScreen.Feed('l');
   cell := FScreen.ViewCell(0, 3);
-  AssertEquals('ESC ( B restores ASCII', Ord('l'), Integer(cell.Code));
+  AssertEquals('ESC ( B restores ASCII', Ord('l'), Int32(cell.Code));
 
   // Shift Out / Shift In select G1 and back
   FScreen.Feed(#27')0');
   FScreen.Feed(#14);            // SO -> G1 (special)
   FScreen.Feed('q');
   cell := FScreen.ViewCell(0, 4);
-  AssertEquals('SO selects G1 special graphics', $2500, Integer(cell.Code));
+  AssertEquals('SO selects G1 special graphics', $2500, Int32(cell.Code));
   FScreen.Feed(#15);            // SI -> G0 (ASCII)
   FScreen.Feed('q');
   cell := FScreen.ViewCell(0, 5);
-  AssertEquals('SI returns to G0 ASCII', Ord('q'), Integer(cell.Code));
+  AssertEquals('SI returns to G0 ASCII', Ord('q'), Int32(cell.Code));
 
   // Width stays one cell per character
   AssertEquals('Special graphics stay single width', 6, FScreen.CursorX);
 end;
 
 procedure TVtEmulatorTest.TestBlockElementWidth();
+const
+  codes: array[0..5] of UInt32 = ($2580, $2584, $2588, $258C, $2590, $2593);
 var
-  codes: array[0..5] of LongWord = ($2580, $2584, $2588, $258C, $2590, $2593);
-  i: Integer;
+  i: Int32;
   cell: TTermCell;
 begin
   // Block elements are single-cell glyphs; drawing them as rectangles is what
@@ -222,7 +230,7 @@ begin
         Chr($80 or ((codes[i] shr 6) and $3F)) +
         Chr($80 or (codes[i] and $3F)));
     cell := FScreen.ViewCell(0, 0);
-    AssertEquals(Format('U+%.4x stored', [codes[i]]), codes[i], cell.Code);
+    AssertEquals(Format('U+%.4x stored', [codes[i]]), Int32(codes[i]), Int32(cell.Code));
     AssertEquals(Format('U+%.4x is one cell', [codes[i]]), 1, FScreen.CursorX);
     AssertFalse(Format('U+%.4x is not wide', [codes[i]]), cfWideLead in cell.Flags);
   end;
@@ -235,20 +243,20 @@ begin
   // Box drawing must survive the VT layer intact; the renderer paints them as
   // geometry so runs join across cell boundaries.
   FScreen.Feed(#27'[2J'#27'[H');
-  FScreen.Feed(#$E2#$94#$8C);           // U+250C ┌
+  FScreen.Feed(Chr($E2) + Chr($94) + Chr($8C));           // U+250C ┌
   cell := FScreen.ViewCell(0, 0);
-  AssertEquals('U+250C stored', $250C, Integer(cell.Code));
+  AssertEquals('U+250C stored', $250C, Int32(cell.Code));
   AssertEquals('Box drawing is single width', 1, FScreen.CursorX);
 
-  FScreen.Feed(#$E2#$95#$90);           // U+2550 ═
+  FScreen.Feed(Chr($E2) + Chr($95) + Chr($90));           // U+2550 ═
   cell := FScreen.ViewCell(0, 1);
-  AssertEquals('U+2550 stored', $2550, Integer(cell.Code));
+  AssertEquals('U+2550 stored', $2550, Int32(cell.Code));
 
   // Geometric square used by fp as the dialog icon
   FScreen.Feed(#27'[2J'#27'[H');
-  FScreen.Feed(#$E2#$96#$A0);           // U+25A0 ■
+  FScreen.Feed(Chr($E2) + Chr($96) + Chr($A0));           // U+25A0 ■
   cell := FScreen.ViewCell(0, 0);
-  AssertEquals('U+25A0 stored', $25A0, Integer(cell.Code));
+  AssertEquals('U+25A0 stored', $25A0, Int32(cell.Code));
   AssertEquals('U+25A0 is single width', 1, FScreen.CursorX);
 end;
 
@@ -264,7 +272,7 @@ begin
   cell := FScreen.ViewCell(0, 0);
   AssertFalse('XTMODKEYS does not enable underline', cell.Attr.Underline);
   AssertFalse('XTMODKEYS does not enable bold', cell.Attr.Bold);
-  AssertEquals('Cell still holds the character', Ord('x'), Integer(cell.Code));
+  AssertEquals('Cell still holds the character', Ord('x'), Int32(cell.Code));
 
   // Other private markers must not be interpreted as SGR either.
   FScreen.Feed(#27'[2J'#27'[H');
@@ -282,12 +290,13 @@ begin
 end;
 
 procedure TVtEmulatorTest.TestFractionalBoxDrawingCodePoints();
+const
+  codes: array[0..11] of UInt32 =
+    ($2574, $2575, $2576, $2577, $2578, $2579, $257A, $257B, $257C, $257D, $257E, $257F);
 var
   cell: TTermCell;
-  cp: LongWord;
-  codes: array[0..11] of LongWord =
-    ($2574, $2575, $2576, $2577, $2578, $2579, $257A, $257B, $257C, $257D, $257E, $257F);
-  i: Integer;
+  cp: UInt32;
+  i: Int32;
 begin
   // Fractional stubs (opencode ends its prompt bar with U+2579) must survive
   // the VT layer as single-width cells so the renderer can draw them.
@@ -302,7 +311,7 @@ begin
         Chr($80 or ((cp shr 6) and $3F)) +
         Chr($80 or (cp and $3F)));
     cell := FScreen.ViewCell(0, 0);
-    AssertEquals(Format('U+%.4x stored', [cp]), cp, cell.Code);
+    AssertEquals(Format('U+%.4x stored', [cp]), Int32(cp), Int32(cell.Code));
     AssertEquals(Format('U+%.4x is one cell', [cp]), 1, FScreen.CursorX);
   end;
 end;
@@ -367,11 +376,11 @@ end;
 
 procedure TVtEmulatorTest.TestAutoWrap();
 var
-  i: Integer;
+  i: Int32;
   s: string;
 begin
   // Fill line 0 completely (80 chars)
-  s := StringOfChar('A', 80);
+  s := RepeatChar('A', 80);
   FScreen.Feed(s);
   AssertEquals('CursorX at margin', 79, FScreen.CursorX);
   AssertEquals('CursorY before wrap', 0, FScreen.CursorY);
@@ -415,7 +424,7 @@ end;
 
 procedure TVtEmulatorTest.TestScrollbackAndScrollView();
 var
-  i: Integer;
+  i: Int32;
 begin
   // Feed 40 lines into a 24-row screen
   for i := 1 to 40 do
@@ -427,7 +436,7 @@ begin
   end;
 
   // Live bottom should show Line 40 on row 23
-  AssertTrue('Bottom line contains Line 40', Pos('Line 40', FScreen.ViewLineText(23)) > 0);
+  AssertTrue('Bottom line contains Line 40', Pos('Line 40', FScreen.ViewLineText(23)) >= 0);
 
   // Scroll view up into history by 10 lines
   FScreen.ScrollView(10);
@@ -477,7 +486,7 @@ end;
 procedure TVtEmulatorTest.TestResizeWidthReflow();
 var
   originalText: string;
-  i: Integer;
+  i: Int32;
 begin
   // Construct 100 characters of pattern '0123456789...'
   originalText := '';
@@ -486,14 +495,14 @@ begin
 
   FScreen.Feed(originalText);
   // On 80 cols: row 0 has first 80 chars, row 1 has remaining 20 chars
-  AssertEquals('Row 0 text at 80 cols', Copy(originalText, 1, 80), FScreen.ViewLineText(0));
-  AssertEquals('Row 1 text at 80 cols', Copy(originalText, 81, 20), FScreen.ViewLineText(1));
+  AssertEquals('Row 0 text at 80 cols', Copy(originalText, 0, 80), FScreen.ViewLineText(0));
+  AssertEquals('Row 1 text at 80 cols', Copy(originalText, 80, 20), FScreen.ViewLineText(1));
 
   // Resize width down to 50 cols:
   FScreen.Resize(50, 24);
   AssertEquals('Cols after resize', 50, FScreen.Cols);
-  AssertEquals('Row 0 text at 50 cols', Copy(originalText, 1, 50), FScreen.ViewLineText(0));
-  AssertEquals('Row 1 text at 50 cols', Copy(originalText, 51, 50), FScreen.ViewLineText(1));
+  AssertEquals('Row 0 text at 50 cols', Copy(originalText, 0, 50), FScreen.ViewLineText(0));
+  AssertEquals('Row 1 text at 50 cols', Copy(originalText, 50, 50), FScreen.ViewLineText(1));
   AssertEquals('Row 2 text at 50 cols should be blank', '', FScreen.ViewLineText(2));
 
   // Resize width up to 120 cols: line unwraps back to a single line!
@@ -505,7 +514,7 @@ end;
 
 procedure TVtEmulatorTest.TestResizeHeightShrinkAndExpandPreservation();
 var
-  i: Integer;
+  i: Int32;
 begin
   // Feed 30 lines on an 80x24 terminal
   for i := 1 to 30 do
@@ -575,9 +584,9 @@ begin
   FScreen.Resize(30, 24);
 
   // Line 0 should contain the first 30 chars
-  AssertEquals('Line 0 has first 30 chars', Copy('user@box:~/projects/kirana/consolesama$', 1, 30), FScreen.ViewLineText(0));
+  AssertEquals('Line 0 has first 30 chars', Copy('user@box:~/projects/kirana/consolesama$', 0, 30), FScreen.ViewLineText(0));
   // Line 1 should contain remaining 10 chars, cursor after the 10th char
-  AssertEquals('Line 1 has wrapped remainder', Copy('user@box:~/projects/kirana/consolesama$', 31, 100), FScreen.ViewLineText(1));
+  AssertEquals('Line 1 has wrapped remainder', Copy('user@box:~/projects/kirana/consolesama$', 30, 100), FScreen.ViewLineText(1));
   AssertEquals('Line 2 is empty', '', FScreen.ViewLineText(2));
   AssertEquals('Cursor row after wrapped prompt', 1, FScreen.CursorY);
   AssertEquals('Cursor col after wrapped prompt', 10, FScreen.CursorX);
@@ -620,18 +629,18 @@ begin
   // A live shell repaints its own input line on SIGWINCH. Reflowing the
   // visible rows underneath it desyncs readline's cursor-up bookkeeping, so
   // shell-mode resize must keep the physical row layout intact.
-  text := StringOfChar('x', 160);
+  text := RepeatChar('x', 160);
   FScreen.Feed(text);
-  AssertEquals('Row 0 holds 80 chars', Copy(text, 1, 80), FScreen.ViewLineText(0));
-  AssertEquals('Row 1 holds remaining 80 chars', Copy(text, 81, 80), FScreen.ViewLineText(1));
+  AssertEquals('Row 0 holds 80 chars', Copy(text, 0, 80), FScreen.ViewLineText(0));
+  AssertEquals('Row 1 holds remaining 80 chars', Copy(text, 80, 80), FScreen.ViewLineText(1));
   AssertEquals('Cursor on row 1', 1, FScreen.CursorY);
   AssertEquals('Cursor at col 79', 79, FScreen.CursorX);
 
   // Narrow with the shell policy: rows keep their positions and are only
   // clamped; no extra rows are created for the wrapped line.
   FScreen.Resize(30, 24, False);
-  AssertEquals('Row 0 clamped to new width', Copy(text, 1, 30), FScreen.ViewLineText(0));
-  AssertEquals('Row 1 keeps its own content', Copy(text, 81, 30), FScreen.ViewLineText(1));
+  AssertEquals('Row 0 clamped to new width', Copy(text, 0, 30), FScreen.ViewLineText(0));
+  AssertEquals('Row 1 keeps its own content', Copy(text, 80, 30), FScreen.ViewLineText(1));
   AssertEquals('Cursor stays on row 1', 1, FScreen.CursorY);
   AssertEquals('Cursor col clamped to 29', 29, FScreen.CursorX);
   AssertEquals('No reflowed third row', '', FScreen.ViewLineText(2));
@@ -643,22 +652,22 @@ var
 begin
   // Rows that have scrolled above the prompt are not owned by readline, so
   // their full content is kept and restored when the grid widens again.
-  text := StringOfChar('x', 160);
+  text := RepeatChar('x', 160);
   FScreen.Feed(text + #13#10 + 'prompt> ');
   AssertEquals('Cursor on prompt row', 2, FScreen.CursorY);
   AssertEquals('Cursor after prompt', 8, FScreen.CursorX);
 
   FScreen.Resize(30, 24, False);
-  AssertEquals('Previous row 0 clamped', Copy(text, 1, 30), FScreen.ViewLineText(0));
-  AssertEquals('Previous row 1 clamped', Copy(text, 81, 30), FScreen.ViewLineText(1));
+  AssertEquals('Previous row 0 clamped', Copy(text, 0, 30), FScreen.ViewLineText(0));
+  AssertEquals('Previous row 1 clamped', Copy(text, 80, 30), FScreen.ViewLineText(1));
   AssertEquals('Prompt row preserved', 'prompt>', FScreen.ViewLineText(2));
   AssertEquals('Cursor row preserved', 2, FScreen.CursorY);
   AssertEquals('Cursor col preserved', 8, FScreen.CursorX);
   AssertEquals('No extra row', '', FScreen.ViewLineText(3));
 
   FScreen.Resize(80, 24, False);
-  AssertEquals('Previous row 0 restored', Copy(text, 1, 80), FScreen.ViewLineText(0));
-  AssertEquals('Previous row 1 restored', Copy(text, 81, 80), FScreen.ViewLineText(1));
+  AssertEquals('Previous row 0 restored', Copy(text, 0, 80), FScreen.ViewLineText(0));
+  AssertEquals('Previous row 1 restored', Copy(text, 80, 80), FScreen.ViewLineText(1));
   AssertEquals('Prompt row still intact', 'prompt>', FScreen.ViewLineText(2));
   AssertEquals('Cursor still on prompt row', 2, FScreen.CursorY);
   AssertEquals('Cursor still after prompt', 8, FScreen.CursorX);

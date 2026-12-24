@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project>
   <name>consolesama</name>
-  <version>0.0.1-SNAPSHOT</version>
+  <version>0.5.0-SNAPSHOT</version>
   <author>Dio Affriza</author>
   <license>MPL-2.0</license>
 
@@ -17,25 +17,29 @@
     </unitPaths>
   </build>
 
+  <compilers>
+    <compiler>
+      <name>blaise</name>
+      <minimumVersion>0.16.0</minimumVersion>
+    </compiler>
+  </compilers>
+
   <test>
     <testSource>TestRunner.pas</testSource>
-    <frameworkOptions>
-      <option>--all --format=plain</option>
-    </frameworkOptions>
   </test>
-  
+
   <dependencies>
     <dependency>
-      <name>florialib</name>
-      <version>0.0.1-SNAPSHOT</version>
+      <name>floria-toolkit</name>
+      <version>0.5.0-SNAPSHOT</version>
     </dependency>
     <dependency>
       <name>floriajs</name>
-      <version>0.0.1-SNAPSHOT</version>
+      <version>0.3.1-SNAPSHOT</version>
     </dependency>
     <dependency>
       <name>floria-ftml</name>
-      <version>0.0.1-SNAPSHOT</version>
+      <version>0.5.0-SNAPSHOT</version>
     </dependency>
   </dependencies>
 </project>

@@ -3,13 +3,12 @@
 
 unit ConsoleSama.Terminal;
 
-{$mode objfpc}{$H+}
-
 interface
 
 uses
-  Classes, SysUtils, Math, Process,
-  Floria.Toolkit, Floria.Toolkit.Canvas,
+  Classes, SysUtils, Math,
+  Floria.DynLib,
+  Floria.Toolkit, Floria.Toolkit.Types, Floria.Toolkit.Canvas,
   Floria.Unicode.BiDi,
   ConsoleSama.Pty, ConsoleSama.Vt, ConsoleSama.Keys;
 
@@ -24,15 +23,15 @@ const
   CursorBlinkMs = 530;
 
 function  GetDefaultTerminalFont(): string;
-procedure ParseTerminalFontDesc(const ADesc: string; out AFamily: string; out ASize: Integer);
-function  MakeRGB(AValue: LongWord): TTermColor;
-function  MakeIndexed(AValue: LongWord): TTermColor;
+procedure ParseTerminalFontDesc(const ADesc: string; out AFamily: string; out ASize: Int32);
+function  MakeRGB(AValue: UInt32): TTermColor;
+function  MakeIndexed(AValue: UInt32): TTermColor;
 function  MakeDefaultColor(): TTermColor;
 
 type
   TTerminalTitleEvent = procedure(Sender: TObject; const ATitle: string) of object;
   TTerminalExitEvent  = procedure(Sender: TObject) of object;
-  TTerminalShortcutEvent = function(Sender: TObject; AKeySym, AState: LongWord): Boolean of object;
+  TTerminalShortcutEvent = function(Sender: TObject; AKeySym, AState: UInt32): Boolean of object;
 
   // TConsoleTerminalView
   TConsoleTerminalView = class(TFtDrawingArea)
@@ -42,83 +41,83 @@ type
     FFont: TFtFontRef;
     FFontFamily: string;
     FFontDesc: string;
-    FFontSize: Integer;
-    FBaseFontSize: Integer;
-    FCols: Integer;
-    FRows: Integer;
-    FCellW: Double;
-    FCellH: Double;
-    FAscent: Double;
-    FDescent: Double;
+    FFontSize: Int32;
+    FBaseFontSize: Int32;
+    FCols: Int32;
+    FRows: Int32;
+    FCellW: Float64;
+    FCellH: Float64;
+    FAscent: Float64;
+    FDescent: Float64;
     FSelActive: Boolean;
     FSelecting: Boolean;
-    FSelStartX, FSelStartY: Integer;
-    FSelEndX, FSelEndY: Integer;
+    FSelStartX, FSelStartY: Int32;
+    FSelEndX, FSelEndY: Int32;
     FOnTitle: TTerminalTitleEvent;
     FOnExit: TTerminalExitEvent;
     FOnShortcut: TTerminalShortcutEvent;
     FBlinkOn: Boolean;
     // Tick at which the current blink phase started. Reset whenever the user
     // types or output arrives, so the cursor stays solid while active.
-    FBlinkPhaseTick: QWord;
-    FLastPumpTick: QWord;
+    FBlinkPhaseTick: UInt64;
+    FLastPumpTick: UInt64;
     FLastTitle: string;
     FDefaultFg: TTermColor;
     FDefaultBg: TTermColor;
     FIsDark: Boolean;
     FScrollBar: TFtScrollBar;
     // Last button seen down, so release and drag reports can name it.
-    FMouseButton: Integer;
+    FMouseButton: Int32;
     FMouseButtonDown: Boolean;
-    FMouseLastX, FMouseLastY: Integer;
+    FMouseLastX, FMouseLastY: Int32;
 
     procedure MeasureFont();
     procedure RecomputeGrid();
-    function  CellRect(ACol, ARow: Integer): TFtRect;
-    function  CellSpan(const ACell: TTermCell): Integer;
+    function  CellRect(ACol, ARow: Int32): TFtRect;
+    function  CellSpan(const ACell: TTermCell): Int32;
     // Baseline that centres the painted glyphs inside a cell.
-    function  TextBaseline(const ARect: TFtRect): Double;
+    function  TextBaseline(const ARect: TFtRect): Float64;
     // Block elements must tile the cell exactly; drawing them as font glyphs
     // leaves gaps, which shreds images built from them (e.g. the fp logo).
     function  DrawBlockElement(ACanvas: TFtCanvas; const ARect: TFtRect;
-      ACode: LongWord; const AFg: TFtColor): Boolean;
+      ACode: UInt32; const AFg: TFtColor): Boolean;
     // Box-drawing characters must meet at cell edges; the font draws them with
     // its own line metrics, which leaves dashes and gaps. Drawn as geometry.
     function  DrawBoxDrawing(ACanvas: TFtCanvas; const ARect: TFtRect;
-      ACode: LongWord; const AFg: TFtColor): Boolean;
-    procedure DrawCellBackground(ACanvas: TFtCanvas; ACol, ARow: Integer;
+      ACode: UInt32; const AFg: TFtColor): Boolean;
+    procedure DrawCellBackground(ACanvas: TFtCanvas; ACol, ARow: Int32;
       const ACell: TTermCell);
-    procedure DrawCellGlyph(ACanvas: TFtCanvas; ACol, ARow: Integer;
+    procedure DrawCellGlyph(ACanvas: TFtCanvas; ACol, ARow: Int32;
       const ACell: TTermCell);
-    procedure DrawCell(ACanvas: TFtCanvas; ACol, ARow: Integer; const ACell: TTermCell);
-    function  RowNeedsBidi(ARow: Integer): Boolean;
-    procedure DrawRowBidi(ACanvas: TFtCanvas; ARow: Integer);
-    function  VisualColumnFor(ARow, ALogicalCol: Integer): Integer;
+    procedure DrawCell(ACanvas: TFtCanvas; ACol, ARow: Int32; const ACell: TTermCell);
+    function  RowNeedsBidi(ARow: Int32): Boolean;
+    procedure DrawRowBidi(ACanvas: TFtCanvas; ARow: Int32);
+    function  VisualColumnFor(ARow, ALogicalCol: Int32): Int32;
     procedure DrawCursor(ACanvas: TFtCanvas);
     procedure DrawSelection(ACanvas: TFtCanvas);
     function  PaletteColor(const AColor: TTermColor; AIsBackground: Boolean): TFtColor;
-    procedure HandleWheel(Sender: TObject; AX, AY, ADeltaX, ADeltaY: Integer);
-    procedure HandleResized(Sender: TObject; ANewWidth, ANewHeight: Integer);
-    procedure HandleScrollBarScroll(Sender: TObject; Value: Double);
+    procedure HandleWheel(Sender: TObject; AX, AY, ADeltaX, ADeltaY: Int32);
+    procedure HandleResized(Sender: TObject; ANewWidth, ANewHeight: Int32);
+    procedure HandleScrollBarScroll(Sender: TObject; Value: Float64);
     procedure SetScrollBar(AValue: TFtScrollBar);
     procedure SendInput(const AData: string);
     // Encode one mouse event for the application (xterm mouse protocol).
-    function  EncodeMouse(ACol, ARow, AButton: Integer; APressed, AMotion: Boolean): string;
+    function  EncodeMouse(ACol, ARow, AButton: Int32; APressed, AMotion: Boolean): string;
     // Forward a mouse event to the shell when it asked for reports. Returns
     // False when the event should be handled locally (selection, paste).
-    function  ReportMouse(ACol, ARow, AButton: Integer; APressed, AMotion: Boolean): Boolean;
+    function  ReportMouse(ACol, ARow, AButton: Int32; APressed, AMotion: Boolean): Boolean;
     procedure PumpOutput();
-    function  CellAt(AX, AY: Integer; out ACol, ARow: Integer): Boolean;
-    procedure SelectionNormalized(out ALine1, ACol1, ALine2, ACol2: Integer);
+    function  CellAt(AX, AY: Int32; out ACol, ARow: Int32): Boolean;
+    procedure SelectionNormalized(out ALine1, ACol1, ALine2, ACol2: Int32);
   public
-    constructor Create(AParent: TFtWidget; AX, AY, AW, AH: Integer;
+    constructor Create(AParent: TFtWidget; AX, AY, AW, AH: Int32;
       const AFontDesc: string = DefaultFontDesc); reintroduce;
     destructor Destroy(); override;
 
-    procedure HandleKeyDown(Sender: TObject; AKeySym, AState: LongWord);
-    procedure HandleMouseDown(Sender: TObject; AX, AY, AButton: Integer);
-    procedure HandleMouseMove(Sender: TObject; AX, AY: Integer);
-    procedure HandleMouseUp(Sender: TObject; AX, AY, AButton: Integer);
+    procedure HandleKeyDown(Sender: TObject; AKeySym, AState: UInt32);
+    procedure HandleMouseDown(Sender: TObject; AX, AY, AButton: Int32);
+    procedure HandleMouseMove(Sender: TObject; AX, AY: Int32);
+    procedure HandleMouseUp(Sender: TObject; AX, AY, AButton: Int32);
 
     procedure StartShell(const AShell: string = ''; const ACwd: string = '');
     procedure Pump();
@@ -126,15 +125,15 @@ type
     procedure PasteFromClipboard();
     procedure ClearSelection();
     procedure SelectAll();
-    procedure ScrollPage(ADelta: Integer);
+    procedure ScrollPage(ADelta: Int32);
     procedure ScrollToEnd();
-    procedure Zoom(ADelta: Integer);
+    procedure Zoom(ADelta: Int32);
     procedure ResetZoom();
     procedure ShowExited();
     procedure SyncThemeColors(const AForceInvalidate: Boolean = True);
     procedure RefreshThemeColors();
     procedure HandlePaint(Sender: TObject; ACanvas: TFtCanvas);
-    procedure SetBounds(AX, AY, AW, AH: Integer); override;
+    procedure SetBounds(AX, AY, AW, AH: Int32); override;
     procedure UpdateScrollBar();
 
     property ScrollBar: TFtScrollBar read FScrollBar write SetScrollBar;
@@ -146,12 +145,12 @@ type
     property FontRef: TFtFontRef read FFont;
     property FontFamily: string read FFontFamily;
     property FontDesc: string read FFontDesc;
-    property FontSize: Integer read FFontSize;
-    property BaseFontSize: Integer read FBaseFontSize;
-    property TermCols: Integer read FCols;
-    property TermRows: Integer read FRows;
-    property CellWidth: Double read FCellW;
-    property CellHeight: Double read FCellH;
+    property FontSize: Int32 read FFontSize;
+    property BaseFontSize: Int32 read FBaseFontSize;
+    property TermCols: Int32 read FCols;
+    property TermRows: Int32 read FRows;
+    property CellWidth: Float64 read FCellW;
+    property CellHeight: Float64 read FCellH;
     property HasSelection: Boolean read FSelActive;
     property Selecting: Boolean read FSelecting;
 
@@ -173,7 +172,7 @@ const
   // "readable on white" tweak did) breaks every program that paints with
   // explicit ANSI colours -- e.g. fp's dialogs use bg 47 / fg 30 and came out
   // dark-on-grey instead of dark-on-white.
-  BasePaletteLight: array[0..15] of LongWord = (
+  BasePaletteLight: array[0..15] of UInt32 = (
     $001E293B, // 0: Black (Deep Slate)
     $00DC2626, // 1: Red
     $0016A34A, // 2: Green
@@ -192,7 +191,7 @@ const
     $00F8FAFC  // 15: Bright White
   );
 
-  BasePaletteDark: array[0..15] of LongWord = (
+  BasePaletteDark: array[0..15] of UInt32 = (
     $00171A21, // 0: Black
     $00CC6666, // 1: Red
     $00B5BD68, // 2: Green
@@ -211,13 +210,13 @@ const
     $00EAEAEA  // 15: Bright White
   );
 
-function MakeRGB(AValue: LongWord): TTermColor;
+function MakeRGB(AValue: UInt32): TTermColor;
 begin
   Result.Kind := tckRGB;
   Result.Value := AValue and $FFFFFF;
 end;
 
-function MakeIndexed(AValue: LongWord): TTermColor;
+function MakeIndexed(AValue: UInt32): TTermColor;
 begin
   Result.Kind := tckIndexed;
   Result.Value := AValue;
@@ -237,8 +236,9 @@ begin
   if RunCommand('gsettings', ['get', 'org.gnome.desktop.interface', 'monospace-font-name'], outStr) then
   begin
     outStr := Trim(outStr);
-    if (Length(outStr) >= 2) and (outStr[1] in ['''', '"']) and (outStr[Length(outStr)] = outStr[1]) then
-      outStr := Copy(outStr, 2, Length(outStr) - 2);
+    if (Length(outStr) >= 2) and ((outStr[0] = Ord('''')) or (outStr[0] = Ord('"'))) and
+       (outStr[Length(outStr) - 1] = outStr[0]) then
+      outStr := Copy(outStr, 1, Length(outStr) - 2);
     if outStr <> '' then
       Exit(outStr);
   end;
@@ -246,8 +246,9 @@ begin
   if RunCommand('gsettings', ['get', 'org.mate.interface', 'monospace-font-name'], outStr) then
   begin
     outStr := Trim(outStr);
-    if (Length(outStr) >= 2) and (outStr[1] in ['''', '"']) and (outStr[Length(outStr)] = outStr[1]) then
-      outStr := Copy(outStr, 2, Length(outStr) - 2);
+    if (Length(outStr) >= 2) and ((outStr[0] = Ord('''')) or (outStr[0] = Ord('"'))) and
+       (outStr[Length(outStr) - 1] = outStr[0]) then
+      outStr := Copy(outStr, 1, Length(outStr) - 2);
     if outStr <> '' then
       Exit(outStr);
   end;
@@ -259,22 +260,22 @@ begin
   Result := DefaultFontDesc;
 end;
 
-procedure ParseTerminalFontDesc(const ADesc: string; out AFamily: string; out ASize: Integer);
+procedure ParseTerminalFontDesc(const ADesc: string; out AFamily: string; out ASize: Int32);
 var
-  lastSpace, val: Integer;
+  lastSpace, val: Int32;
   sizePart: string;
 begin
   AFamily := DefaultFontFamily;
   ASize := DefaultFontSize;
   if ADesc = '' then Exit;
 
-  lastSpace := LastDelimiter(' ', ADesc);
-  if lastSpace > 0 then
+  lastSpace := FtLastDelimiter(' ', ADesc);
+  if lastSpace >= 0 then
   begin
-    sizePart := Copy(ADesc, lastSpace + 1, Length(ADesc));
+    sizePart := Copy(ADesc, lastSpace + 1, Length(ADesc) - lastSpace - 1);
     if TryStrToInt(sizePart, val) and (val > 0) then
     begin
-      AFamily := Trim(Copy(ADesc, 1, lastSpace - 1));
+      AFamily := Trim(Copy(ADesc, 0, lastSpace));
       ASize := val;
       Exit;
     end;
@@ -282,10 +283,10 @@ begin
   AFamily := ADesc;
 end;
 
-constructor TConsoleTerminalView.Create(AParent: TFtWidget; AX, AY, AW, AH: Integer;
+constructor TConsoleTerminalView.Create(AParent: TFtWidget; AX, AY, AW, AH: Int32;
   const AFontDesc: string);
 begin
-  inherited Create(AParent, AX, AY, AW, AH);
+  inherited Create(AParent);
   if AFontDesc <> '' then
     FFontDesc := AFontDesc
   else
@@ -323,7 +324,7 @@ begin
   OnResize := @HandleResized;
 
   MeasureFont();
-  RecomputeGrid();
+  SetBounds(AX, AY, AW, AH);
 end;
 
 destructor TConsoleTerminalView.Destroy();
@@ -331,9 +332,13 @@ begin
   if FScrollBar <> nil then
     FScrollBar.OnScroll := nil;
   FScrollBar := nil;
-  FreeAndNil(FPTY);
-  FreeAndNil(FScreen);
-  FreeAndNil(FFont);
+  if FPTY <> nil then
+  begin
+    FPTY.Terminate();
+    FPTY := nil;
+  end;
+  FScreen := nil;
+  FFont := nil;
   inherited Destroy();
 end;
 
@@ -342,7 +347,7 @@ type
 
 procedure TConsoleTerminalView.MeasureFont();
 var
-  asc, desc, h, adv: Double;
+  asc, desc, h, adv: Float64;
 begin
   FFont.GetMetrics(asc, desc, h, adv);
   if (adv <= 0.0) or (h <= 0.0) then
@@ -363,7 +368,7 @@ end;
 
 procedure TConsoleTerminalView.RecomputeGrid();
 var
-  cols, rows: Integer;
+  cols, rows: Int32;
 begin
   if (FScreen = nil) or (FCellW <= 0.0) or (FCellH <= 0.0) then
     Exit;
@@ -385,7 +390,7 @@ begin
   Invalidate();
 end;
 
-procedure TConsoleTerminalView.SetBounds(AX, AY, AW, AH: Integer);
+procedure TConsoleTerminalView.SetBounds(AX, AY, AW, AH: Int32);
 begin
   inherited SetBounds(AX, AY, AW, AH);
   RecomputeGrid();
@@ -405,9 +410,9 @@ begin
   end;
 end;
 
-procedure TConsoleTerminalView.HandleScrollBarScroll(Sender: TObject; Value: Double);
+procedure TConsoleTerminalView.HandleScrollBarScroll(Sender: TObject; Value: Float64);
 var
-  histCount, newOffset: Integer;
+  histCount, newOffset: Int32;
 begin
   if FScreen = nil then Exit;
   histCount := FScreen.HistoryCount();
@@ -420,8 +425,8 @@ end;
 
 procedure TConsoleTerminalView.UpdateScrollBar();
 var
-  histCount: Integer;
-  curVal: Double;
+  histCount: Int32;
+  curVal: Float64;
 begin
   if (FScrollBar = nil) or (FScreen = nil) then Exit;
   histCount := FScreen.HistoryCount();
@@ -439,9 +444,9 @@ end;
 // size (Round(FCellH)) while positioning rows at Round(ARow * FCellH) makes the
 // two disagree whenever the pitch is fractional: fills drift by a pixel per row
 // and leave horizontal seams between stacked blocks.
-function TConsoleTerminalView.CellRect(ACol, ARow: Integer): TFtRect;
+function TConsoleTerminalView.CellRect(ACol, ARow: Int32): TFtRect;
 var
-  left, right, top, bottom: Integer;
+  left, right, top, bottom: Int32;
 begin
   left := X + Round(ACol * FCellW);
   right := X + Round((ACol + 1) * FCellW);
@@ -458,7 +463,7 @@ end;
 // A wide character occupies two cells: the lead cell carries the glyph and
 // the tail cell is a blank continuation. Rectangles for wide leads must span
 // both so backgrounds, underlines and the cursor cover the whole glyph.
-function TConsoleTerminalView.CellSpan(const ACell: TTermCell): Integer;
+function TConsoleTerminalView.CellSpan(const ACell: TTermCell): Int32;
 begin
   if cfWideLead in ACell.Flags then
     Result := 2
@@ -472,12 +477,12 @@ end;
 // reported ascent/descent box leaves the visible ink about 20% too low. The
 // constants below shrink the box to the part the glyphs actually paint, which
 // keeps capital letters and descenders optically centred.
-function TConsoleTerminalView.TextBaseline(const ARect: TFtRect): Double;
+function TConsoleTerminalView.TextBaseline(const ARect: TFtRect): Float64;
 const
   InkAscentScale  = 0.78;  // measured cap height / reported ascent
   InkDescentScale = 0.95;  // measured descender depth / reported descent
 var
-  inkAscent, inkDescent, inkHeight: Double;
+  inkAscent, inkDescent, inkHeight: Float64;
 begin
   inkAscent := FAscent * InkAscentScale;
   inkDescent := FDescent * InkDescentScale;
@@ -490,29 +495,29 @@ end;
 // any image built out of them (the Free Pascal IDE logo is one).
 // Returns False when the code point is not a block element.
 function TConsoleTerminalView.DrawBlockElement(ACanvas: TFtCanvas;
-  const ARect: TFtRect; ACode: LongWord; const AFg: TFtColor): Boolean;
+  const ARect: TFtRect; ACode: UInt32; const AFg: TFtColor): Boolean;
 var
-  bx, by, bw, bh, sz, ox, oy: Integer;
+  bx, by, bw, bh, sz, ox, oy: Int32;
 
   // Fractions are resolved to *edges* rather than offsets plus sizes.
   // Computing "offset = bh*4 div 8, height = bh*4 div 8" loses the odd pixel
   // (21 px cell -> 10 + 10 = 20), which showed up as a one-pixel horizontal
   // seam between stacked blocks. Deriving both from rounded edges keeps
   // adjacent fractions exactly contiguous: Edge(8) - Edge(4) + Edge(4) = bh.
-  function Edge(const ASize, ANum: Integer): Integer;
+  function Edge(const ASize, ANum: Int32): Int32;
   begin
     Result := Round(ASize * ANum / 8.0);
   end;
 
-  procedure Fill(AX, AY, AW, AH: Integer);
+  procedure Fill(AX, AY, AW, AH: Int32);
   begin
     if (AW <= 0) or (AH <= 0) then Exit;
     ACanvas.DrawRect(AX, AY, AW, AH, AFg.R, AFg.G, AFg.B);
   end;
 
-  procedure FillVSpan(AY, AFrom, ATo: Integer; AAlpha: Double = 1.0);
+  procedure FillVSpan(AY, AFrom, ATo: Int32; AAlpha: Float64 = 1.0);
   var
-    top, bottom: Integer;
+    top, bottom: Int32;
   begin
     top := by + Edge(bh, AFrom);
     bottom := by + Edge(bh, ATo);
@@ -520,9 +525,9 @@ var
     ACanvas.DrawRect(bx, top, bw, bottom - top, AFg.R, AFg.G, AFg.B, AAlpha);
   end;
 
-  procedure FillH(AFrom, ATo, AY, AH: Integer; AAlpha: Double = 1.0);
+  procedure FillH(AFrom, ATo, AY, AH: Int32; AAlpha: Float64 = 1.0);
   var
-    left, right: Integer;
+    left, right: Int32;
   begin
     left := bx + Edge(bw, AFrom);
     right := bx + Edge(bw, ATo);
@@ -631,25 +636,26 @@ end;
 // span the full cell, so runs join seamlessly. Font glyphs stop short of the
 // cell edge by design, which turns a frame into a dotted strip.
 function TConsoleTerminalView.DrawBoxDrawing(ACanvas: TFtCanvas;
-  const ARect: TFtRect; ACode: LongWord; const AFg: TFtColor): Boolean;
+  const ARect: TFtRect; ACode: UInt32; const AFg: TFtColor): Boolean;
 type
-  TArms = set of (armLeft, armRight, armUp, armDown);
+  TArmFlag = (armLeft, armRight, armUp, armDown);
+  TArms = set of TArmFlag;
 var
-  x0, y0, x1, y1, cx, cy: Integer;
-  thick: Integer;    // stroke thickness
+  x0, y0, x1, y1, cx, cy: Int32;
+  thick: Int32;    // stroke thickness
   arms: TArms;
   // Stroke weights scale with the cell so the rules look the same at any font
   // size. The ratios match MATE Terminal: a light rule is 1/5 of the cell
   // width (2px at the default 10px advance) and a heavy rule is 2/5 (4px).
-  LightW, HeavyW, DoubleW, DOff: Integer;
+  LightW, HeavyW, DoubleW, DOff: Int32;
 
   // Draw the arms around the centre. A stroke is centred on the cell's middle
   // and reaches the cell edge, so neighbouring cells line up exactly.
   // AThick is the stroke thickness, applied to the axis it crosses: horizontal
   // arms are AThick tall, vertical arms are AThick wide.
-  procedure Paint(AArms: TArms; AThick: Integer);
+  procedure Paint(AArms: TArms; AThick: Int32);
   var
-    t: Integer;
+    t: Int32;
   begin
     t := AThick;
     if armLeft in AArms then
@@ -662,26 +668,26 @@ var
       ACanvas.DrawRect(cx - t div 2, cy - t div 2, t, y1 - (cy - t div 2), AFg.R, AFg.G, AFg.B);
   end;
 
-  procedure HStroke(AFrom, ATo, AY, AThick: Integer);
+  procedure HStroke(AFrom, ATo, AY, AThick: Int32);
   begin
     if ATo > AFrom then
       ACanvas.DrawRect(AFrom, AY, ATo - AFrom, AThick, AFg.R, AFg.G, AFg.B);
   end;
 
-  procedure VStroke(AX, AFrom, ATo, AThick: Integer);
+  procedure VStroke(AX, AFrom, ATo, AThick: Int32);
   begin
     if ATo > AFrom then
       ACanvas.DrawRect(AX, AFrom, AThick, ATo - AFrom, AFg.R, AFg.G, AFg.B);
   end;
 
-  // Double-line strokes at the given offset from the centre.
-  procedure DoubleH(AY: Integer);
+  // Float64-line strokes at the given offset from the centre.
+  procedure DoubleH(AY: Int32);
   begin
     HStroke(x0, x1, AY - DOff, DoubleW);
     HStroke(x0, x1, AY + DOff, DoubleW);
   end;
 
-  procedure DoubleV(AX: Integer);
+  procedure DoubleV(AX: Int32);
   begin
     VStroke(AX - DOff, y0, y1, DoubleW);
     VStroke(AX + DOff, y0, y1, DoubleW);
@@ -844,8 +850,8 @@ end;
 function TConsoleTerminalView.PaletteColor(const AColor: TTermColor;
   AIsBackground: Boolean): TFtColor;
 var
-  v: LongWord;
-  idx: Integer;
+  v: UInt32;
+  idx: Int32;
 begin
   if AColor.Kind = tckDefault then
   begin
@@ -869,14 +875,14 @@ begin
     else if idx < 232 then
     begin
       Dec(idx, 16);
-      v := (LongWord((idx div 36) * 51) shl 16) or
-           (LongWord(((idx div 6) mod 6) * 51) shl 8) or
-           LongWord((idx mod 6) * 51);
+      v := (UInt32((idx div 36) * 51) shl 16) or
+           (UInt32(((idx div 6) mod 6) * 51) shl 8) or
+           UInt32((idx mod 6) * 51);
     end
     else
     begin
       idx := (idx - 232) * 10 + 8;
-      v := (LongWord(idx) shl 16) or (LongWord(idx) shl 8) or LongWord(idx);
+      v := (UInt32(idx) shl 16) or (UInt32(idx) shl 8) or UInt32(idx);
     end;
   end;
   Result.R := ((v shr 16) and $FF) / 255.0;
@@ -885,11 +891,11 @@ begin
 end;
 
 procedure TConsoleTerminalView.DrawCellBackground(ACanvas: TFtCanvas;
-  ACol, ARow: Integer; const ACell: TTermCell);
+  ACol, ARow: Int32; const ACell: TTermCell);
 var
   r: TFtRect;
   bg: TFtColor;
-  span: Integer;
+  span: Int32;
 begin
   span := CellSpan(ACell);
   bg := PaletteColor(ACell.Attr.BG, True);
@@ -909,13 +915,13 @@ begin
 end;
 
 procedure TConsoleTerminalView.DrawCellGlyph(ACanvas: TFtCanvas;
-  ACol, ARow: Integer; const ACell: TTermCell);
+  ACol, ARow: Int32; const ACell: TTermCell);
 var
   r: TFtRect;
   fg: TFtColor;
   attr: TTermAttr;
   txt: string;
-  span: Integer;
+  span: Int32;
 begin
   if cfWideTail in ACell.Flags then Exit;
   if ACell.Code = 0 then Exit;
@@ -940,7 +946,7 @@ begin
   if DrawBoxDrawing(ACanvas, r, ACell.Code, fg) then Exit;
   if DrawBlockElement(ACanvas, r, ACell.Code, fg) then Exit;
 
-  ACanvas.DrawText(r.Left, TextBaseline(r), txt, fg.R, fg.G, fg.B, FFont.Handle);
+  FtCanvasDrawText(ACanvas, r.Left, TextBaseline(r), txt, fg.R, fg.G, fg.B, FFont.Handle);
 
   if attr.Underline then
     ACanvas.DrawRect(r.Left, r.Top + Round(FCellH) - 2, r.Width, 1, fg.R, fg.G, fg.B);
@@ -948,7 +954,7 @@ begin
     ACanvas.DrawRect(r.Left, r.Top + Round(FCellH / 2), r.Width, 1, fg.R, fg.G, fg.B);
 end;
 
-procedure TConsoleTerminalView.DrawCell(ACanvas: TFtCanvas; ACol, ARow: Integer;
+procedure TConsoleTerminalView.DrawCell(ACanvas: TFtCanvas; ACol, ARow: Int32;
   const ACell: TTermCell);
 begin
   DrawCellBackground(ACanvas, ACol, ARow, ACell);
@@ -957,9 +963,9 @@ end;
 
 // True when the row holds right-to-left text, which must be laid out through
 // the bidi pipeline instead of cell by cell.
-function TConsoleTerminalView.RowNeedsBidi(ARow: Integer): Boolean;
+function TConsoleTerminalView.RowNeedsBidi(ARow: Int32): Boolean;
 var
-  c: Integer;
+  c: Int32;
 begin
   Result := False;
   for c := 0 to FCols - 1 do
@@ -970,18 +976,18 @@ end;
 // Draw a row containing RTL text: split it into visual runs, then paint each
 // run as one string so the shaper can join Arabic letters. Runs are clipped to
 // their own cells so proportional fallback glyphs cannot bleed into neighbours.
-procedure TConsoleTerminalView.DrawRowBidi(ACanvas: TFtCanvas; ARow: Integer);
+procedure TConsoleTerminalView.DrawRowBidi(ACanvas: TFtCanvas; ARow: Int32);
 var
-  c, i, k, lastNonBlank, visCol: Integer;
+  c, i, k, lastNonBlank, visCol: Int32;
   cell: TTermCell;
   logicalText: string;
   runs: TFloriaBiDiRunArray;
   logicalChars: TStringArrayLocal;
-  logicalSpan: array of Integer;
+  logicalSpan: array of Int32;
   fg: TFtColor;
   r: TFtRect;
   attr: TTermAttr;
-  cellsInRun: Integer;
+  cellsInRun: Int32;
 begin
   // Collect the row in logical order, dropping the continuation cells of wide
   // characters and everything after the last visible character. The span of
@@ -1038,7 +1044,7 @@ begin
     try
       // Proportional fallback glyphs are narrower than the cell box; start at
       // the run's first cell so the text lines up with its neighbours.
-      ACanvas.DrawText(r.Left, TextBaseline(r),
+      FtCanvasDrawText(ACanvas, r.Left, TextBaseline(r),
         runs[k].Text, fg.R, fg.G, fg.B, FFont.Handle);
     finally
       ACanvas.PopClipRect();
@@ -1050,14 +1056,14 @@ end;
 
 // Map a logical column to the column it is painted at. Only rows containing
 // RTL text need this; every other row maps identically.
-function TConsoleTerminalView.VisualColumnFor(ARow, ALogicalCol: Integer): Integer;
+function TConsoleTerminalView.VisualColumnFor(ARow, ALogicalCol: Int32): Int32;
 var
-  c, i, logicalIdx, charIdx, lastNonBlank: Integer;
+  c, i, logicalIdx, charIdx, lastNonBlank: Int32;
   cell: TTermCell;
   logical: string;
   runs: TFloriaBiDiRunArray;
-  visualCol: Integer;
-  charSpan: array of Integer;
+  visualCol: Int32;
+  charSpan: array of Int32;
 begin
   Result := ALogicalCol;
   if not RowNeedsBidi(ARow) then Exit;
@@ -1124,11 +1130,11 @@ end;
 procedure TConsoleTerminalView.DrawCursor(ACanvas: TFtCanvas);
 var
   r: TFtRect;
-  cx, cy: Integer;
+  cx, cy: Int32;
   cell: TTermCell;
   fg: TFtColor;
   txt: string;
-  span: Integer;
+  span: Int32;
 begin
   if (not FScreen.CursorVisible) or (not FBlinkOn) then Exit;
   if FScreen.ScrollOffset() <> 0 then Exit;
@@ -1179,11 +1185,11 @@ begin
       fg.G := 1.0;
       fg.B := 1.0;
     end;
-    ACanvas.DrawText(r.Left, TextBaseline(r), txt, fg.R, fg.G, fg.B, FFont.Handle);
+    FtCanvasDrawText(ACanvas, r.Left, TextBaseline(r), txt, fg.R, fg.G, fg.B, FFont.Handle);
   end;
 end;
 
-procedure TConsoleTerminalView.SelectionNormalized(out ALine1, ACol1, ALine2, ACol2: Integer);
+procedure TConsoleTerminalView.SelectionNormalized(out ALine1, ACol1, ALine2, ACol2: Int32);
 begin
   ALine1 := FSelStartY;
   ACol1 := FSelStartX;
@@ -1200,7 +1206,7 @@ end;
 
 procedure TConsoleTerminalView.DrawSelection(ACanvas: TFtCanvas);
 var
-  l1, c1, l2, c2, row, x1, x2, col: Integer;
+  l1, c1, l2, c2, row, x1, x2, col: Int32;
   r: TFtRect;
   cell: TTermCell;
   txt: string;
@@ -1228,9 +1234,9 @@ begin
         begin
           r := CellRect(col, row);
           if FIsDark then
-            ACanvas.DrawText(r.Left, TextBaseline(r), txt, 0.95, 0.95, 0.95, FFont.Handle)
+            FtCanvasDrawText(ACanvas, r.Left, TextBaseline(r), txt, 0.95, 0.95, 0.95, FFont.Handle)
           else
-            ACanvas.DrawText(r.Left, TextBaseline(r), txt, 0.05, 0.10, 0.20, FFont.Handle);
+            FtCanvasDrawText(ACanvas, r.Left, TextBaseline(r), txt, 0.05, 0.10, 0.20, FFont.Handle);
         end;
       end;
     end;
@@ -1239,7 +1245,7 @@ end;
 
 procedure TConsoleTerminalView.HandlePaint(Sender: TObject; ACanvas: TFtCanvas);
 var
-  px, py: Integer;
+  px, py: Int32;
   cell: TTermCell;
   bg: TFtColor;
 begin
@@ -1287,11 +1293,11 @@ end;
 // SGR and urxvt use 1-based coordinates and report release explicitly; the
 // original X10 format packs everything into single bytes offset by 32, which
 // is why it cannot address columns past 223.
-function TConsoleTerminalView.EncodeMouse(ACol, ARow, AButton: Integer;
+function TConsoleTerminalView.EncodeMouse(ACol, ARow, AButton: Int32;
   APressed, AMotion: Boolean): string;
 var
-  cb: Integer;
-  cx, cy: Integer;
+  cb: Int32;
+  cx, cy: Int32;
 begin
   Result := '';
 
@@ -1346,7 +1352,7 @@ end;
 // Forward a mouse event to the application when it has enabled reporting.
 // Returns False when the view should keep handling the event itself
 // (selection, middle-click paste, scrolling).
-function TConsoleTerminalView.ReportMouse(ACol, ARow, AButton: Integer;
+function TConsoleTerminalView.ReportMouse(ACol, ARow, AButton: Int32;
   APressed, AMotion: Boolean): Boolean;
 var
   data: string;
@@ -1370,7 +1376,7 @@ begin
 end;
 
 procedure TConsoleTerminalView.HandleKeyDown(Sender: TObject;
-  AKeySym, AState: LongWord);
+  AKeySym, AState: UInt32);
 var
   data: string;
 begin
@@ -1405,7 +1411,7 @@ begin
   Invalidate();
 end;
 
-function TConsoleTerminalView.CellAt(AX, AY: Integer; out ACol, ARow: Integer): Boolean;
+function TConsoleTerminalView.CellAt(AX, AY: Int32; out ACol, ARow: Int32): Boolean;
 begin
   ACol := Floor(AX / FCellW);
   ARow := Floor(AY / FCellH);
@@ -1418,9 +1424,9 @@ begin
 end;
 
 procedure TConsoleTerminalView.HandleMouseDown(Sender: TObject;
-  AX, AY, AButton: Integer);
+  AX, AY, AButton: Int32);
 var
-  c, r: Integer;
+  c, r: Int32;
 begin
   CellAt(AX, AY, c, r);
   SetFocus();
@@ -1454,9 +1460,9 @@ begin
   end;
 end;
 
-procedure TConsoleTerminalView.HandleMouseMove(Sender: TObject; AX, AY: Integer);
+procedure TConsoleTerminalView.HandleMouseMove(Sender: TObject; AX, AY: Int32);
 var
-  c, r: Integer;
+  c, r: Int32;
 begin
   CellAt(AX, AY, c, r);
 
@@ -1488,9 +1494,9 @@ begin
 end;
 
 procedure TConsoleTerminalView.HandleMouseUp(Sender: TObject;
-  AX, AY, AButton: Integer);
+  AX, AY, AButton: Int32);
 var
-  c, r: Integer;
+  c, r: Int32;
 begin
   CellAt(AX, AY, c, r);
   FMouseButtonDown := False;
@@ -1517,9 +1523,9 @@ begin
 end;
 
 procedure TConsoleTerminalView.HandleWheel(Sender: TObject;
-  AX, AY, ADeltaX, ADeltaY: Integer);
+  AX, AY, ADeltaX, ADeltaY: Int32);
 var
-  c, r, button, i, count: Integer;
+  c, r, button, i, count: Int32;
 begin
   CellAt(AX, AY, c, r);
 
@@ -1545,7 +1551,7 @@ begin
 end;
 
 procedure TConsoleTerminalView.HandleResized(Sender: TObject;
-  ANewWidth, ANewHeight: Integer);
+  ANewWidth, ANewHeight: Int32);
 begin
   RecomputeGrid();
   Invalidate();
@@ -1554,8 +1560,8 @@ end;
 procedure TConsoleTerminalView.PumpOutput();
 var
   buf: array[0..65535] of Byte;
-  n: Integer;
-  beforeOffset: Integer;
+  n: Int32;
+  beforeOffset: Int32;
 
 begin
   if FPTY = nil then Exit;
@@ -1598,7 +1604,7 @@ end;
 
 procedure TConsoleTerminalView.Pump();
 var
-  nowTick: QWord;
+  nowTick: UInt64;
 begin
   if FtApp().DarkMode <> FIsDark then
     SyncThemeColors(True);
@@ -1628,7 +1634,11 @@ end;
 
 procedure TConsoleTerminalView.StartShell(const AShell: string; const ACwd: string);
 begin
-  FreeAndNil(FPTY);
+  if FPTY <> nil then
+  begin
+    FPTY.Terminate();
+    FPTY := nil;
+  end;
   FPTY := TTerminalPTY.Create(FCols, FRows, AShell, ACwd);
   if FPTY.LastError <> '' then
     WriteLn(StdErr, '[terminal] ', FPTY.LastError);
@@ -1647,7 +1657,7 @@ end;
 
 procedure TConsoleTerminalView.CopySelection();
 var
-  l1, c1, l2, c2: Integer;
+  l1, c1, l2, c2: Int32;
   text: string;
 begin
   if not FSelActive then Exit;
@@ -1690,23 +1700,23 @@ end;
 
 procedure TConsoleTerminalView.ShowExited();
 begin
-  FScreen.Feed(#13#10 + RawByteString('[process exited]') + #13#10);
+  FScreen.Feed(#13#10 + '[process exited]' + #13#10);
   UpdateScrollBar();
   Invalidate();
 end;
 
-procedure TConsoleTerminalView.ScrollPage(ADelta: Integer);
+procedure TConsoleTerminalView.ScrollPage(ADelta: Int32);
 begin
   FScreen.ScrollView(ADelta * FRows);
   UpdateScrollBar();
   Invalidate();
 end;
 
-procedure TConsoleTerminalView.Zoom(ADelta: Integer);
+procedure TConsoleTerminalView.Zoom(ADelta: Int32);
 begin
   FFontSize := Max(6, Min(36, FFontSize + ADelta));
   FFontDesc := Format('%s %d', [FFontFamily, FFontSize]);
-  FreeAndNil(FFont);
+  FFont := nil;
   FFont := TFtFontRef.Create(FFontDesc);
   MeasureFont();
   RecomputeGrid();
@@ -1719,7 +1729,7 @@ begin
   begin
     FFontSize := FBaseFontSize;
     FFontDesc := Format('%s %d', [FFontFamily, FFontSize]);
-    FreeAndNil(FFont);
+    FFont := nil;
     FFont := TFtFontRef.Create(FFontDesc);
     MeasureFont();
     RecomputeGrid();

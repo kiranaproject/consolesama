@@ -3,8 +3,6 @@
 
 program consolesama;
 
-{$mode objfpc}{$H+}
-
 uses
   Classes, SysUtils,
   Floria.Toolkit,
@@ -15,7 +13,7 @@ var
 
 function DebugRequested(): Boolean;
 var
-  i: Integer;
+  i: Int32;
 begin
   for i := 1 to ParamCount() do
     if (ParamStr(i) = '--debug') or (ParamStr(i) = '-d') then
@@ -29,6 +27,10 @@ begin
     MainWindow.Show();
     FtApp().Run();
   finally
-    MainWindow.Free();
+    if MainWindow <> nil then
+    begin
+      MainWindow.Close();
+      MainWindow := nil;
+    end;
   end;
 end.

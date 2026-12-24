@@ -3,46 +3,44 @@
 
 unit ConsoleSama.Pty;
 
-{$mode objfpc}{$H+}
-
 interface
 
 uses
-  Classes, SysUtils, BaseUnix, UnixType, ctypes;
+  Classes, SysUtils, Floria.DynLib;
 
 type
   // TTerminalPTY — one shell process attached to one PTY master
   TTerminalPTY = class
   private
-    FMaster: Integer;
+    FMaster: Int32;
     FSlaveName: string;
-    FChildPid: TPid;
+    FChildPid: cint;
     FExited: Boolean;
-    FExitStatus: Integer;
-    FCols: Integer;
-    FRows: Integer;
+    FExitStatus: Int32;
+    FCols: Int32;
+    FRows: Int32;
     FLastError: string;
-    procedure SetWinsize(ACols, ARows: Integer);
+    procedure SetWinsize(ACols, ARows: Int32);
     function  Spawn(const AShell: string; ACwd: string): Boolean;
   public
-    constructor Create(ACols, ARows: Integer; const AShell: string = ''; ACwd: string = '');
+    constructor Create(ACols, ARows: Int32; const AShell: string = ''; ACwd: string = '');
     destructor Destroy(); override;
 
     // Read pending output: >0 bytes, 0 nothing available, -1 EOF / child closed.
-    function  ReadOutput(ABuffer: PByte; AMaxBytes: Integer): Integer;
+    function  ReadOutput(ABuffer: PByte; AMaxBytes: Int32): Int32;
     // Write keyboard input to the shell.
-    function  WriteInput(const AData: string): Integer;
-    procedure Resize(ACols, ARows: Integer);
+    function  WriteInput(const AData: string): Int32;
+    procedure Resize(ACols, ARows: Int32);
     function  PollAlive(): Boolean;
     procedure Terminate();
 
-    property MasterFd: Integer read FMaster;
+    property MasterFd: Int32 read FMaster;
     property SlaveName: string read FSlaveName;
-    property ChildPid: TPid read FChildPid;
-    property Cols: Integer read FCols;
-    property Rows: Integer read FRows;
+    property ChildPid: cint read FChildPid;
+    property Cols: Int32 read FCols;
+    property Rows: Int32 read FRows;
     property Exited: Boolean read FExited;
-    property ExitStatus: Integer read FExitStatus;
+    property ExitStatus: Int32 read FExitStatus;
     property LastError: string read FLastError;
   end;
 
@@ -58,26 +56,38 @@ const
   SIG_KILL   = 9;
   WNOHANG    = 1;
   F_SETFL    = 4;
+  ESYS_EAGAIN = 11;
 
 type
   TWinsize = record
-    ws_row: Word;
-    ws_col: Word;
-    ws_xpixel: Word;
-    ws_ypixel: Word;
+    ws_row: UInt16;
+    ws_col: UInt16;
+    ws_xpixel: UInt16;
+    ws_ypixel: UInt16;
   end;
 
 function posix_openpt(flags: cint): cint; cdecl; external 'c';
 function grantpt(fd: cint): cint; cdecl; external 'c';
 function unlockpt(fd: cint): cint; cdecl; external 'c';
-function ptsname_r(fd: cint; buf: PChar; buflen: size_t): cint; cdecl; external 'c';
+function ptsname_r(fd: cint; buf: PChar; buflen: csize_t): cint; cdecl; external 'c';
 function ioctl(fd: cint; request: culong; arg: Pointer): cint; cdecl; external 'c';
 function execvp(file_: PChar; argv: PPChar): cint; cdecl; external 'c';
-function setsid(): TPid; cdecl; external 'c';
+function setsid(): cint; cdecl; external 'c';
 function setenv(name, value: PChar; overwrite: cint): cint; cdecl; external 'c';
 function fcntl(fd: cint; cmd: cint; arg: cint): cint; cdecl; external 'c';
+function c_fork(): cint; cdecl; external 'c' name 'fork';
+function c_open(path: PChar; flags: cint): cint; cdecl; external 'c' name 'open';
+function c_close(fd: cint): cint; cdecl; external 'c' name 'close';
+function c_dup2(oldfd, newfd: cint): cint; cdecl; external 'c' name 'dup2';
+function c_read(fd: cint; buf: Pointer; count: csize_t): cssize_t; cdecl; external 'c' name 'read';
+function c_write(fd: cint; buf: Pointer; count: csize_t): cssize_t; cdecl; external 'c' name 'write';
+function c_chdir(path: PChar): cint; cdecl; external 'c' name 'chdir';
+function c_waitpid(pid: cint; status: Pcint; options: cint): cint; cdecl; external 'c' name 'waitpid';
+function c_kill(pid: cint; sig: cint): cint; cdecl; external 'c' name 'kill';
+function c_errno_ptr(): Pcint; cdecl; external 'c' name '__errno_location';
+procedure c_exit(status: cint); cdecl; external 'c' name '_exit';
 
-constructor TTerminalPTY.Create(ACols, ARows: Integer; const AShell: string;
+constructor TTerminalPTY.Create(ACols, ARows: Int32; const AShell: string;
   ACwd: string);
 var
   shell: string;
@@ -115,10 +125,10 @@ end;
 function TTerminalPTY.Spawn(const AShell: string; ACwd: string): Boolean;
 var
   master: cint;
-  nameBuf: array[0..255] of Char;
+  nameBuf: array[0..255] of Byte;
   argv: array[0..1] of PChar;
-  pid: TPid;
-  slaveFd: cint;
+  pid: cint;
+  slaveFd, fd: cint;
 begin
   Result := False;
   master := posix_openpt(O_RDWR or O_NOCTTY);
@@ -131,15 +141,15 @@ begin
   if (grantpt(master) <> 0) or (unlockpt(master) <> 0) then
   begin
     FLastError := 'grantpt/unlockpt failed';
-    fpClose(master);
+    c_close(master);
     Exit;
   end;
 
-  FillChar(nameBuf, SizeOf(nameBuf), 0);
-  if ptsname_r(master, @nameBuf[0], SizeOf(nameBuf)) <> 0 then
+  FillByte(nameBuf, SizeOf(nameBuf), 0);
+  if ptsname_r(master, PChar(@nameBuf[0]), SizeOf(nameBuf)) <> 0 then
   begin
     FLastError := 'ptsname_r failed';
-    fpClose(master);
+    c_close(master);
     Exit;
   end;
   FSlaveName := string(PChar(@nameBuf[0]));
@@ -147,11 +157,11 @@ begin
   // Non-blocking master so the UI thread never stalls on an idle shell.
   fcntl(master, F_SETFL, O_NONBLOCK);
 
-  pid := fpFork();
+  pid := c_fork();
   if pid < 0 then
   begin
     FLastError := 'fork failed';
-    fpClose(master);
+    c_close(master);
     Exit;
   end;
 
@@ -159,26 +169,26 @@ begin
   begin
     // Child: detach, attach the slave as controlling terminal, exec shell.
     setsid();
-    slaveFd := fpOpen(PChar(FSlaveName), O_RDWR);
+    slaveFd := c_open(PChar(FSlaveName), O_RDWR);
     if slaveFd < 0 then
-      Halt(1);
+      c_exit(1);
     ioctl(slaveFd, TIOCSCTTY, nil);
-    fpDup2(slaveFd, 0);
-    fpDup2(slaveFd, 1);
-    fpDup2(slaveFd, 2);
-    if slaveFd > 2 then
-      fpClose(slaveFd);
+    c_dup2(slaveFd, 0);
+    c_dup2(slaveFd, 1);
+    c_dup2(slaveFd, 2);
+    for fd := 3 to 255 do
+      c_close(fd);
 
-    setenv('TERM', 'xterm-256color', 1);
-    setenv('COLORTERM', 'truecolor', 1);
-    setenv('SHELL', PChar(AShell), 1);
+    setenv(PChar('TERM'), PChar('xterm-256color'), 1);
+    setenv(PChar('COLORTERM'), PChar('truecolor'), 1);
+    setenv(PChar('SHELL'), PChar(AShell), 1);
     if ACwd <> '' then
-      fpChDir(ACwd);
+      c_chdir(PChar(ACwd));
 
     argv[0] := PChar(AShell);
     argv[1] := nil;
     execvp(PChar(AShell), @argv[0]);
-    Halt(127);
+    c_exit(127);
   end;
 
   // Parent process
@@ -188,72 +198,72 @@ begin
   Result := True;
 end;
 
-procedure TTerminalPTY.SetWinsize(ACols, ARows: Integer);
+procedure TTerminalPTY.SetWinsize(ACols, ARows: Int32);
 var
   ws: TWinsize;
 begin
   if FMaster < 0 then Exit;
   if ACols < 1 then ACols := 1;
   if ARows < 1 then ARows := 1;
-  ws.ws_col := Word(ACols);
-  ws.ws_row := Word(ARows);
+  ws.ws_col := UInt16(ACols);
+  ws.ws_row := UInt16(ARows);
   ws.ws_xpixel := 0;
   ws.ws_ypixel := 0;
   ioctl(FMaster, TIOCSWINSZ, @ws);
 end;
 
-function TTerminalPTY.ReadOutput(ABuffer: PByte; AMaxBytes: Integer): Integer;
+function TTerminalPTY.ReadOutput(ABuffer: PByte; AMaxBytes: Int32): Int32;
 var
-  n: TSSize;
+  n: cssize_t;
   err: cint;
 begin
   Result := 0;
   if (FMaster < 0) or FExited then Exit;
-  n := fpRead(FMaster, PChar(ABuffer), AMaxBytes);
+  n := c_read(FMaster, ABuffer, csize_t(AMaxBytes));
   if n > 0 then
-    Result := Integer(n)
+    Result := Int32(n)
   else if n = 0 then
     Result := -1
   else
   begin
-    err := fpGetErrno();
-    if err = ESysEAGAIN then
+    err := c_errno_ptr()^;
+    if err = ESYS_EAGAIN then
       Result := 0
     else
       Result := -1;
   end;
 end;
 
-function TTerminalPTY.WriteInput(const AData: string): Integer;
+function TTerminalPTY.WriteInput(const AData: string): Int32;
 var
-  total, n, remaining: TSSize;
-  p: PChar;
+  total, n, remaining: cssize_t;
+  p: PByte;
 begin
   Result := -1;
   if FMaster < 0 then Exit;
   if AData = '' then Exit(0);
 
   total := 0;
-  p := PChar(AData);
+  p := PByte(PChar(AData));
   remaining := Length(AData);
   while remaining > 0 do
   begin
-    n := fpWrite(FMaster, p, remaining);
+    n := c_write(FMaster, p, csize_t(remaining));
     if n < 0 then
     begin
-      if fpGetErrno() = ESysEAGAIN then
+      if c_errno_ptr()^ = ESYS_EAGAIN then
         Continue
       else
         Exit(-1);
     end;
     Inc(total, n);
-    Inc(p, n);
+    p := p + n;
     Dec(remaining, n);
   end;
-  Result := Integer(total);
+  Result := Int32(total);
 end;
 
-procedure TTerminalPTY.Resize(ACols, ARows: Integer);
+procedure TTerminalPTY.Resize(ACols, ARows: Int32);
 begin
   if (ACols = FCols) and (ARows = FRows) then Exit;
   FCols := ACols;
@@ -264,12 +274,12 @@ end;
 function TTerminalPTY.PollAlive(): Boolean;
 var
   status: cint;
-  r: TPid;
+  r: cint;
 begin
   Result := False;
   if FExited or (FChildPid <= 0) then Exit;
   status := 0;
-  r := fpWaitPid(FChildPid, @status, WNOHANG);
+  r := c_waitpid(FChildPid, @status, WNOHANG);
   if r = FChildPid then
   begin
     FExited := True;
@@ -285,10 +295,10 @@ begin
   begin
     if (FChildPid > 0) and not FExited then
     begin
-      fpKill(FChildPid, SIG_HUP);
-      fpKill(FChildPid, SIG_KILL);
+      c_kill(FChildPid, SIG_HUP);
+      c_kill(FChildPid, SIG_KILL);
     end;
-    fpClose(FMaster);
+    c_close(FMaster);
     FMaster := -1;
   end;
   if (FChildPid > 0) and not FExited then

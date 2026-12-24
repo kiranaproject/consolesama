@@ -3,8 +3,6 @@
 
 unit ConsoleSama.Keys;
 
-{$mode objfpc}{$H+}
-
 interface
 
 const
@@ -98,50 +96,50 @@ const
   FtMod5Mask    = 128;
 
 // Convert a keysym to the text it produces (may be empty for special keys).
-function KeySymToText(AKeySym: LongWord): string;
+function KeySymToText(AKeySym: UInt32): string;
 
 // Convert a keysym plus modifier state to the byte sequence a terminal
 // application expects. Returns '' when the key is a modifier-only press.
-function KeySymToTerminalInput(AKeySym, AState: LongWord;
+function KeySymToTerminalInput(AKeySym, AState: UInt32;
   AAppCursorKeys, AAppKeypad: Boolean): string;
 
 // True for pure modifier keys (Shift, Ctrl, Alt, Caps, ...).
-function IsModifierKeySym(AKeySym: LongWord): Boolean;
+function IsModifierKeySym(AKeySym: UInt32): Boolean;
 
-function IsCtrlPressed(AState: LongWord): Boolean;
-function IsAltPressed(AState: LongWord): Boolean;
-function IsShiftPressed(AState: LongWord): Boolean;
-function IsCapsLockOn(AState: LongWord): Boolean;
+function IsCtrlPressed(AState: UInt32): Boolean;
+function IsAltPressed(AState: UInt32): Boolean;
+function IsShiftPressed(AState: UInt32): Boolean;
+function IsCapsLockOn(AState: UInt32): Boolean;
 
 // Encode a Unicode code point as UTF-8.
-function CodePointToUTF8(ACodePoint: LongWord): string;
+function CodePointToUTF8(ACodePoint: UInt32): string;
 
 implementation
 
 uses
   SysUtils;
 
-function IsCtrlPressed(AState: LongWord): Boolean;
+function IsCtrlPressed(AState: UInt32): Boolean;
 begin
   Result := (AState and FtControlMask) <> 0;
 end;
 
-function IsAltPressed(AState: LongWord): Boolean;
+function IsAltPressed(AState: UInt32): Boolean;
 begin
   Result := (AState and FtMod1Mask) <> 0;
 end;
 
-function IsShiftPressed(AState: LongWord): Boolean;
+function IsShiftPressed(AState: UInt32): Boolean;
 begin
   Result := (AState and FtShiftMask) <> 0;
 end;
 
-function IsCapsLockOn(AState: LongWord): Boolean;
+function IsCapsLockOn(AState: UInt32): Boolean;
 begin
   Result := (AState and FtLockMask) <> 0;
 end;
 
-function IsModifierKeySym(AKeySym: LongWord): Boolean;
+function IsModifierKeySym(AKeySym: UInt32): Boolean;
 begin
   case AKeySym of
     XK_Shift_L, XK_Shift_R, XK_Control_L, XK_Control_R,
@@ -154,37 +152,37 @@ begin
   end;
 end;
 
-function CodePointToUTF8(ACodePoint: LongWord): string;
+function CodePointToUTF8(ACodePoint: UInt32): string;
 begin
   if ACodePoint < $80 then
   begin
     SetLength(Result, 1);
-    Result[1] := Chr(ACodePoint);
+    Result[0] := Byte(ACodePoint);
   end
   else if ACodePoint < $800 then
   begin
     SetLength(Result, 2);
-    Result[1] := Chr($C0 or (ACodePoint shr 6));
-    Result[2] := Chr($80 or (ACodePoint and $3F));
+    Result[0] := Byte($C0 or (ACodePoint shr 6));
+    Result[1] := Byte($80 or (ACodePoint and $3F));
   end
   else if ACodePoint < $10000 then
   begin
     SetLength(Result, 3);
-    Result[1] := Chr($E0 or (ACodePoint shr 12));
-    Result[2] := Chr($80 or ((ACodePoint shr 6) and $3F));
-    Result[3] := Chr($80 or (ACodePoint and $3F));
+    Result[0] := Byte($E0 or (ACodePoint shr 12));
+    Result[1] := Byte($80 or ((ACodePoint shr 6) and $3F));
+    Result[2] := Byte($80 or (ACodePoint and $3F));
   end
   else
   begin
     SetLength(Result, 4);
-    Result[1] := Chr($F0 or (ACodePoint shr 18));
-    Result[2] := Chr($80 or ((ACodePoint shr 12) and $3F));
-    Result[3] := Chr($80 or ((ACodePoint shr 6) and $3F));
-    Result[4] := Chr($80 or (ACodePoint and $3F));
+    Result[0] := Byte($F0 or (ACodePoint shr 18));
+    Result[1] := Byte($80 or ((ACodePoint shr 12) and $3F));
+    Result[2] := Byte($80 or ((ACodePoint shr 6) and $3F));
+    Result[3] := Byte($80 or (ACodePoint and $3F));
   end;
 end;
 
-function KeySymToText(AKeySym: LongWord): string;
+function KeySymToText(AKeySym: UInt32): string;
 begin
   // Latin-1 printable range maps directly.
   if (AKeySym >= $20) and (AKeySym <= $7E) then
@@ -215,7 +213,7 @@ begin
   end;
 end;
 
-function ModParam(AState: LongWord): Integer;
+function ModParam(AState: UInt32): Int32;
 begin
   // xterm modifier parameter: 1 + Shift(1) + Alt(2) + Ctrl(4) + Super(8)
   Result := 1;
@@ -225,7 +223,7 @@ begin
   if (AState and FtMod4Mask) <> 0 then Inc(Result, 8);
 end;
 
-function CsiKey(const ALetter: Char; AMod: Integer): string;
+function CsiKey(const ALetter: string; AMod: Int32): string;
 begin
   if AMod <= 1 then
     Result := #27 + '[' + ALetter
@@ -233,7 +231,7 @@ begin
     Result := #27 + '[1;' + IntToStr(AMod) + ALetter;
 end;
 
-function CsiTilde(const ANum: Integer; AMod: Integer): string;
+function CsiTilde(const ANum: Int32; AMod: Int32): string;
 begin
   if AMod <= 1 then
     Result := #27 + '[' + IntToStr(ANum) + '~'
@@ -243,7 +241,7 @@ end;
 
 // X11 reports the already Shift-adjusted keysym but leaves CapsLock out of it.
 // Apply the lock modifier as a case toggle so CapsLock behaves like xterm.
-function ApplyCapsLock(AKeySym, AState: LongWord): LongWord;
+function ApplyCapsLock(AKeySym, AState: UInt32): UInt32;
 begin
   Result := AKeySym;
   if not IsCapsLockOn(AState) then Exit;
@@ -259,12 +257,12 @@ begin
     Exit(AKeySym + $20);
 end;
 
-function KeySymToTerminalInput(AKeySym, AState: LongWord;
+function KeySymToTerminalInput(AKeySym, AState: UInt32;
   AAppCursorKeys, AAppKeypad: Boolean): string;
 var
-  modp: Integer;
+  modp: Int32;
   txt: string;
-  cp: LongWord;
+  cp: UInt32;
 begin
   Result := '';
 

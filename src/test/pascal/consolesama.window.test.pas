@@ -3,12 +3,10 @@
 
 unit ConsoleSama.Window.Test;
 
-{$mode objfpc}{$H+}
-
 interface
 
 uses
-  Classes, SysUtils, Math, fpcunit, testregistry,
+  Classes, SysUtils, Math, blaise.testing,
   Floria.Toolkit,
   ConsoleSama.Terminal,
   ConsoleSama.Window;
@@ -38,6 +36,15 @@ type
 
 implementation
 
+function RepeatChar(const ACh: string; ACount: Int32): string;
+var
+  k: Int32;
+begin
+  Result := '';
+  for k := 1 to ACount do
+    Result := Result + ACh;
+end;
+
 procedure TConsoleWindowTest.SetUp();
 begin
   try
@@ -53,7 +60,10 @@ end;
 procedure TConsoleWindowTest.TearDown();
 begin
   if FWindow <> nil then
-    FreeAndNil(FWindow);
+  begin
+    FWindow.Close();
+    FWindow := nil;
+  end;
 end;
 
 procedure TConsoleWindowTest.TestWindowCreation();
@@ -78,16 +88,43 @@ begin
 end;
 
 procedure TConsoleWindowTest.TestTabManagement();
+var
+  singleY, singleH, multiY, multiH: Int32;
 begin
   AssertEquals('Initial tab count', 1, FWindow.Notebook.PageCount);
-  AssertEquals('Notebook MaxTabWidth is 220.0', 220.0, FWindow.Notebook.MaxTabWidth);
+  AssertEquals('Notebook MaxTabWidth is 220.0', 220.0, FWindow.Notebook.MaxTabWidth, 0.001);
+  AssertTrue('Notebook AutoHideSingleTab is enabled', FWindow.Notebook.AutoHideSingleTab);
+  AssertFalse('Tab header hidden when only 1 tab is open', FWindow.Notebook.IsTabBarVisible());
+  AssertEquals('EffectiveTabHeight is 0 with 1 tab', 0.0, FWindow.Notebook.EffectiveTabHeight(), 0.001);
+
+  singleY := FWindow.ActiveTerminal().Y;
+  singleH := FWindow.ActiveTerminal().Height;
+  AssertEquals('Single-tab terminal starts at notebook top', FWindow.Notebook.Y, singleY);
+
+  // Adding a second tab reveals the tab header and shifts the terminal down
+  FWindow.AddTerminalTab();
+  AssertEquals('Tab count is 2 after AddTerminalTab', 2, FWindow.Notebook.PageCount);
+  AssertTrue('Tab header visible when 2 tabs are open', FWindow.Notebook.IsTabBarVisible());
+  AssertTrue('EffectiveTabHeight > 0 with 2 tabs', FWindow.Notebook.EffectiveTabHeight() > 0.0);
+  multiY := FWindow.ActiveTerminal().Y;
+  multiH := FWindow.ActiveTerminal().Height;
+  AssertTrue('Two-tab terminal Y shifts down for tab header', multiY > singleY);
+  AssertTrue('Two-tab terminal height shrinks for tab header', multiH < singleH);
+
+  // Closing back down to 1 tab hides the tab header again and reclaims vertical space
+  FWindow.Notebook.RemoveTab(1);
+  FWindow.ReconcileTabs();
+  AssertEquals('Tab count returns to 1', 1, FWindow.Notebook.PageCount);
+  AssertFalse('Tab header hidden again with 1 tab', FWindow.Notebook.IsTabBarVisible());
+  AssertEquals('Terminal Y returns to notebook top', FWindow.Notebook.Y, FWindow.ActiveTerminal().Y);
+  AssertEquals('Terminal height reclaims header space', singleH, FWindow.ActiveTerminal().Height);
 end;
 
 procedure TConsoleWindowTest.TestTerminalFontConfiguration();
 var
   term: TConsoleTerminalView;
-  advI, advW, advM: Double;
-  initialSize: Integer;
+  advI, advW, advM: Float64;
+  initialSize: Int32;
 begin
   term := FWindow.ActiveTerminal();
   AssertNotNull('Active terminal should exist', term);
@@ -95,7 +132,7 @@ begin
 
   // Verify monospace font family contains 'Ubuntu Mono' or 'Mono'
   AssertTrue('Font family should be fixed-width mono: ' + term.FontFamily,
-    (Pos('Mono', term.FontFamily) > 0) or (Pos('mono', term.FontFamily) > 0));
+    (Pos('Mono', term.FontFamily) >= 0) or (Pos('mono', term.FontFamily) >= 0));
 
   // Verify fixed width: character advances for 'i', 'W', 'm' must be equal
   advI := term.FontRef.AsciiAdvance('i');
@@ -110,7 +147,7 @@ begin
   initialSize := term.FontSize;
   term.Zoom(2);
   AssertEquals('Zoom in increments font size by 2', initialSize + 2, term.FontSize);
-  AssertTrue('Font family preserved after zoom', (Pos('Mono', term.FontDesc) > 0));
+  AssertTrue('Font family preserved after zoom', (Pos('Mono', term.FontDesc) >= 0));
 
   term.ResetZoom();
   AssertEquals('ResetZoom restores base font size', term.BaseFontSize, term.FontSize);
@@ -238,21 +275,21 @@ begin
     FtApp().DarkMode := False;
     FWindow.PumpTicks();
     AssertFalse('Terminal should be in light mode', term.IsDark);
-    AssertEquals('Light mode background is white', $00FFFFFF, term.DefaultBackground.Value);
-    AssertEquals('Light mode foreground is slate', $001E293B, term.DefaultForeground.Value);
+    AssertEquals('Light mode background is white', $00FFFFFF, Int32(term.DefaultBackground.Value));
+    AssertEquals('Light mode foreground is slate', $001E293B, Int32(term.DefaultForeground.Value));
 
     // 2. Dark mode test via PumpTicks
     FtApp().DarkMode := True;
     FWindow.PumpTicks();
     AssertTrue('Terminal should be in dark mode', term.IsDark);
-    AssertEquals('Dark mode background is dark navy', $00171A21, term.DefaultBackground.Value);
-    AssertEquals('Dark mode foreground is light slate', $00D8DEE9, term.DefaultForeground.Value);
+    AssertEquals('Dark mode background is dark navy', $00171A21, Int32(term.DefaultBackground.Value));
+    AssertEquals('Dark mode foreground is light slate', $00D8DEE9, Int32(term.DefaultForeground.Value));
 
     // 3. Dynamic sync during HandlePaint
     FtApp().DarkMode := False;
     term.HandlePaint(nil, nil);
     AssertFalse('Terminal should dynamically sync to light mode during paint', term.IsDark);
-    AssertEquals('Light mode background restored', $00FFFFFF, term.DefaultBackground.Value);
+    AssertEquals('Light mode background restored', $00FFFFFF, Int32(term.DefaultBackground.Value));
   finally
     FtApp().DarkMode := origDark;
     FWindow.PumpTicks();
@@ -276,7 +313,7 @@ end;
 procedure TConsoleWindowTest.TestTerminalWidthFollowsWindowResize();
 var
   tab: TConsoleTab;
-  initialW, initialCols: Integer;
+  initialW, initialCols: Int32;
 begin
   tab := FWindow.ActiveTab();
   AssertNotNull('Active tab should exist', tab);
@@ -308,7 +345,7 @@ procedure TConsoleWindowTest.TestTerminalScrollBarLifecycle();
 var
   tab: TConsoleTab;
   sb: TFtScrollBar;
-  i: Integer;
+  i: Int32;
 begin
   tab := FWindow.ActiveTab();
   AssertNotNull('Active tab should exist', tab);
@@ -350,7 +387,7 @@ end;
 procedure TConsoleWindowTest.TestWindowResizePreservesOutputAndReflow();
 var
   tab: TConsoleTab;
-  initialCols, initialRows, i: Integer;
+  initialCols, initialRows, i: Int32;
   lineText: string;
 begin
   tab := FWindow.ActiveTab();
@@ -365,13 +402,13 @@ begin
   // Feed 20 lines of labeled output followed by a prompt
   for i := 1 to 20 do
   begin
-    lineText := Format('Header-%.2d-Content: ', [i]) + StringOfChar(Chr(Ord('A') + (i mod 26)), 60);
+    lineText := Format('Header-%.2d-Content: ', [i]) + RepeatChar(Chr(Ord('A') + (i mod 26)), 60);
     tab.View.Screen.Feed(lineText + #13#10);
   end;
   tab.View.Screen.Feed('user@samarinda:~$ ');
 
   // Verify prompt is on bottom row
-  AssertTrue('Prompt visible on current screen', Pos('user@samarinda:~$', tab.View.Screen.ViewLineText(tab.View.Screen.CursorY)) > 0);
+  AssertTrue('Prompt visible on current screen', Pos('user@samarinda:~$', tab.View.Screen.ViewLineText(tab.View.Screen.CursorY)) >= 0);
 
   // Shrink window height and width significantly (down to 600x350)
   FWindow.SetBounds(0, 0, 600, 350);
@@ -379,7 +416,7 @@ begin
   AssertTrue('Rows decreased after shrink', tab.View.TermRows < initialRows);
 
   // Prompt must still be visible on screen at the bottom
-  AssertTrue('Prompt still visible after shrink', Pos('user@samarinda:~$', tab.View.Screen.ViewLineText(tab.View.Screen.CursorY)) > 0);
+  AssertTrue('Prompt still visible after shrink', Pos('user@samarinda:~$', tab.View.Screen.ViewLineText(tab.View.Screen.CursorY)) >= 0);
 
   // Expand window back up to large size (1200x800)
   FWindow.SetBounds(0, 0, 1200, 800);
@@ -389,15 +426,15 @@ begin
   // Output at the top should have returned to the screen!
   // Header-01 was the first line fed; on a tall screen of 800px height (~45+ rows), Header-01..Header-20 and the prompt must all fit on screen!
   AssertTrue('First header line returned to screen on expand: ' + tab.View.Screen.ViewLineText(0),
-    Pos('Header-01', tab.View.Screen.ViewLineText(0)) > 0);
+    Pos('Header-01', tab.View.Screen.ViewLineText(0)) >= 0);
   AssertTrue('Prompt is still present on screen',
-    Pos('user@samarinda:~$', tab.View.Screen.ViewLineText(tab.View.Screen.CursorY)) > 0);
+    Pos('user@samarinda:~$', tab.View.Screen.ViewLineText(tab.View.Screen.CursorY)) >= 0);
 end;
 
 procedure TConsoleWindowTest.TestOddEvenColumnWidthReflowNoCursorShift();
 var
   tab: TConsoleTab;
-  cellW, w74, w75: Integer;
+  cellW, w74, w75: Int32;
 begin
   tab := FWindow.ActiveTab();
   AssertNotNull('Active tab should exist', tab);
@@ -454,18 +491,13 @@ begin
   AssertEquals('Two tabs after adding', 2, FWindow.Notebook.PageCount);
 
   // This is exactly what the tab strip's close button does internally.
-  WriteLn(StdErr, 'TRACE before RemoveTab');
   FWindow.Notebook.RemoveTab(1);
-  WriteLn(StdErr, 'TRACE after RemoveTab');
   FWindow.ReconcileTabs();
-  WriteLn(StdErr, 'TRACE after ReconcileTabs');
   AssertEquals('Application tracks one tab after the page was freed',
     1, FWindow.Notebook.PageCount);
 
   // Reopening must not touch the freed page or terminal.
-  WriteLn(StdErr, 'TRACE before reopen');
   FWindow.AddTerminalTab();
-  WriteLn(StdErr, 'TRACE after reopen');
   AssertEquals('Tab reopened', 2, FWindow.Notebook.PageCount);
 
   // And the window keeps working: layout + pump pass over both tabs.

@@ -3,12 +3,11 @@
 
 unit ConsoleSama.Pty.Test;
 
-{$mode objfpc}{$H+}
-
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry,
+  Classes, SysUtils, blaise.testing,
+  Floria.Toolkit.Types,
   ConsoleSama.Pty, ConsoleSama.Vt;
 
 type
@@ -30,7 +29,10 @@ implementation
 procedure TPtySessionTest.TearDown();
 begin
   if FPTY <> nil then
-    FreeAndNil(FPTY);
+  begin
+    FPTY.Terminate();
+    FPTY := nil;
+  end;
 end;
 
 procedure TPtySessionTest.TestPtySpawnAndAlive();
@@ -45,9 +47,9 @@ end;
 procedure TPtySessionTest.TestPtyWriteAndReadOutput();
 var
   buf: array[0..1023] of Byte;
-  n, total: Integer;
+  n: Int32;
   received: string;
-  startTick: QWord;
+  startTick: UInt64;
 begin
   FPTY := TTerminalPTY.Create(80, 24, '/bin/sh');
   AssertTrue('Process should be alive', FPTY.PollAlive());
@@ -57,7 +59,7 @@ begin
 
   received := '';
   startTick := GetTickCount64();
-  while (GetTickCount64() - startTick < 1000) and (Pos('PTY_TEST_OK', received) = 0) do
+  while (GetTickCount64() - startTick < 1000) and (Pos('PTY_TEST_OK', received) < 0) do
   begin
     n := FPTY.ReadOutput(@buf[0], SizeOf(buf) - 1);
     if n > 0 then
@@ -69,7 +71,7 @@ begin
       Sleep(10);
   end;
 
-  AssertTrue('Output should contain PTY_TEST_OK', Pos('PTY_TEST_OK', received) > 0);
+  AssertTrue('Output should contain PTY_TEST_OK', Pos('PTY_TEST_OK', received) >= 0);
 end;
 
 procedure TPtySessionTest.TestPtyResize();
@@ -97,15 +99,15 @@ procedure TPtySessionTest.TestInteractiveBashResizePromptNoDuplication();
 var
   screen: TTerminalEmulator;
   buf: array[0..2047] of Byte;
-  promptCount: Integer;
+  promptCount: Int32;
 
-  procedure PumpPty(ATimeoutMs: Integer);
+  procedure PumpPty(ATimeoutMs: Int32);
   var
-    t: QWord;
-    bytesRead: Integer;
+    t: UInt64;
+    bytesRead: Int32;
   begin
     t := GetTickCount64();
-    while GetTickCount64() - t < ATimeoutMs do
+    while GetTickCount64() - t < UInt64(ATimeoutMs) do
     begin
       bytesRead := FPTY.ReadOutput(@buf[0], SizeOf(buf));
       if bytesRead > 0 then
@@ -115,16 +117,16 @@ var
     end;
   end;
 
-  function CountPromptInScreen(): Integer;
+  function CountPromptInScreen(): Int32;
   var
-    r: Integer;
+    r: Int32;
     line: string;
   begin
     Result := 0;
     for r := 0 to screen.Rows - 1 do
     begin
       line := screen.ViewLineText(r);
-      if Pos('UNIQUE_PROMPT$', line) > 0 then
+      if Pos('UNIQUE_PROMPT$', line) >= 0 then
         Inc(Result);
     end;
   end;
@@ -199,7 +201,7 @@ begin
     promptCount := CountPromptInScreen();
     AssertEquals('Prompt count with typed command back at 80 cols', 1, promptCount);
   finally
-    screen.Free();
+    screen := nil;
   end;
 end;
 

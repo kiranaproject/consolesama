@@ -2,13 +2,15 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# Build script for consolesama (Samarinda Terminal) supporting Pasbuild, FTML, and tests
+# Build script for consolesama (Samarinda Terminal) using Blaise Compiler, Pasbuild, and FTML
 
 find_ftml_embed() {
   if command -v ftml_embed >/dev/null 2>&1; then
     command -v ftml_embed
   elif [ -x "${HOME}/.local/bin/ftml_embed" ]; then
     echo "${HOME}/.local/bin/ftml_embed"
+  elif [ -x "../florialib/bin/ftml_embed" ]; then
+    echo "../florialib/bin/ftml_embed"
   else
     echo "==> ftml_embed not found, building from florialib..." >&2
     (cd ../florialib && ./build.sh install >/dev/null 2>&1)
@@ -16,9 +18,25 @@ find_ftml_embed() {
   fi
 }
 
+find_blaise() {
+  local bin
+  bin="$(command -v blaise 2>/dev/null || true)"
+  if [ -z "${bin}" ] || [ ! -x "${bin}" ]; then
+    if [ -x "${HOME}/.local/bin/blaise" ]; then
+      bin="${HOME}/.local/bin/blaise"
+    elif [ -x "${HOME}/blaise/files/releases/v0.17.0-pre/blaise" ]; then
+      bin="${HOME}/blaise/files/releases/v0.17.0-pre/blaise"
+    fi
+  fi
+  echo "${bin}"
+}
+
 ftml_sources() {
   find src/main/ftml -type f \( -name '*.ftml' -o -name '*.js' -o -name '*.mjs' \) | sort
 }
+
+RES_PAS="src/main/pascal/consolesama.res.pas"
+UI_PAS="src/main/pascal/consolesama.ui.pas"
 
 embed_ftml_bundle() {
   local FTML_EMBED
@@ -26,50 +44,70 @@ embed_ftml_bundle() {
   mapfile -t ftml_inputs < <(ftml_sources)
   "${FTML_EMBED}" \
     --base-dir src/main/ftml \
-    --res src/main/pascal/consolesama.res \
+    --out "${RES_PAS}" \
+    --unit ConsoleSama.Res \
+    --bindings "${UI_PAS}" \
+    --bindings-unit ConsoleSama.UI \
     "${ftml_inputs[@]}"
   touch src/main/pascal/consolesama.window.pas 2>/dev/null || true
   rm -rf target/units target/test-units 2>/dev/null || true
 }
 
 ensure_ftml() {
-  if [ ! -f src/main/pascal/consolesama.res ] || \
-     [ -n "$(find src/main/ftml -type f \( -name '*.ftml' -o -name '*.js' -o -name '*.mjs' \) -newer src/main/pascal/consolesama.res)" ]; then
-    echo "==> Regenerating FTML resource (.res) using ftml_embed..."
+  if [ ! -f "${RES_PAS}" ] || [ ! -f "${UI_PAS}" ] || \
+     [ -n "$(find src/main/ftml -type f \( -name '*.ftml' -o -name '*.js' -o -name '*.mjs' \) -newer "${RES_PAS}")" ]; then
+    echo "==> Regenerating FTML resource and UI binding units using ftml_embed..."
     embed_ftml_bundle
   fi
 }
 
-TARGET="${1:-compile}"
+BLAISE_BIN="$(find_blaise)"
+if [ -z "${BLAISE_BIN}" ]; then
+  echo "Error: Blaise compiler binary not found in PATH or ~/.local/bin/blaise" >&2
+  exit 1
+fi
+
+if [ -z "${BLAISE_RTL_SRC:-}" ] && [ -d "${HOME}/blaise/files/compiler/src/main/pascal" ]; then
+  export BLAISE_RTL_SRC="${HOME}/blaise/files/compiler/src/main/pascal"
+fi
+
+export LIBRARY_PATH="/home/afumi/.local/usr/lib/x86_64-linux-gnu${LIBRARY_PATH:+:$LIBRARY_PATH}"
+
+TARGET="${1:-blaise}"
 
 case "${TARGET}" in
   test)
-    echo "==> Running tests with pasbuild..."
+    echo "==> Running tests with Blaise Compiler (${BLAISE_BIN})..."
     shift 1 || true
     ensure_ftml
-    pasbuild test "$@"
+    pasbuild test --compiler "${BLAISE_BIN}" "$@"
     ;;
   clean)
     echo "==> Cleaning target artifacts..."
     shift 1 || true
-    rm -f src/main/pascal/consolesama.res src/main/pascal/consolesama.ftml.res.pas
+    rm -f "${RES_PAS}" "${UI_PAS}" src/main/pascal/consolesama.res src/main/pascal/consolesama.ftml.res.pas
     pasbuild clean "$@"
     ;;
   ftml)
-    echo "==> Embedding FTML (.res) using ftml_embed..."
+    echo "==> Embedding FTML unit using ftml_embed..."
     embed_ftml_bundle
     ;;
   run)
+    shift 1 || true
     ensure_ftml
-    pasbuild compile
+    pasbuild compile --compiler "${BLAISE_BIN}"
     exec ./target/consolesama "$@"
     ;;
-  compile|fpc|*)
-    echo "==> Compiling consolesama with pasbuild..."
-    if [ "${TARGET}" = "compile" ] || [ "${TARGET}" = "fpc" ]; then
+  fpc)
+    echo "Error: the Free Pascal Compiler target is no longer supported; use ./build.sh blaise." >&2
+    exit 1
+    ;;
+  blaise|compile|*)
+    echo "==> Compiling consolesama with Blaise Compiler (${BLAISE_BIN})..."
+    if [ "${TARGET}" = "blaise" ] || [ "${TARGET}" = "compile" ]; then
       shift 1 || true
     fi
     ensure_ftml
-    pasbuild compile "$@"
+    pasbuild compile --compiler "${BLAISE_BIN}" "$@"
     ;;
 esac

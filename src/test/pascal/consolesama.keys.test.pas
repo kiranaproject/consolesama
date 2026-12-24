@@ -3,12 +3,10 @@
 
 unit ConsoleSama.Keys.Test;
 
-{$mode objfpc}{$H+}
-
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry,
+  Classes, SysUtils, blaise.testing,
   ConsoleSama.Keys;
 
 type
@@ -116,7 +114,7 @@ begin
   AssertEquals('Caps+Ctrl+c', #3,
     KeySymToTerminalInput(Ord('c'), FtLockMask or FtControlMask, False, False));
   // Latin-1 letters are case-folded too.
-  AssertEquals('Caps+é', #$C3#$89, KeySymToTerminalInput($E9, FtLockMask, False, False));
+  AssertEquals('Caps+é', Chr($C3) + Chr($89), KeySymToTerminalInput($E9, FtLockMask, False, False));
 end;
 
 procedure TKeysTranslationTest.TestUtf8Encoding();
@@ -124,11 +122,11 @@ begin
   // ASCII 'A' ($41)
   AssertEquals('ASCII UTF-8', 'A', CodePointToUTF8($41));
   // Latin 'é' ($E9)
-  AssertEquals('Latin UTF-8', #$C3#$A9, CodePointToUTF8($E9));
+  AssertEquals('Latin UTF-8', Chr($C3) + Chr($A9), CodePointToUTF8($E9));
   // CJK '中' ($4E2D)
-  AssertEquals('CJK UTF-8', #$E4#$B8#$AD, CodePointToUTF8($4E2D));
+  AssertEquals('CJK UTF-8', Chr($E4) + Chr($B8) + Chr($AD), CodePointToUTF8($4E2D));
   // Emoji '🚀' ($1F680)
-  AssertEquals('Emoji UTF-8', #$F0#$9F#$9A#$80, CodePointToUTF8($1F680));
+  AssertEquals('Emoji UTF-8', Chr($F0) + Chr($9F) + Chr($9A) + Chr($80), CodePointToUTF8($1F680));
 end;
 
 initialization
